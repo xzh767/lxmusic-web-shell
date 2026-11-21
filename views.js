@@ -68,7 +68,43 @@
    * Zero-config deployment: just place proxy/netlify/functions/proxy.js (Netlify)
    * or proxy/_functions/proxy/[...proxy].ts + _routes.json (CF Pages) in your repo.
    */
-  const PROXY_AUTO_DETECT = window.__LX_PROXY__; // injected by proxy/auto-proxy.js
+  // Inline auto-detect: tests candidate proxy endpoints and caches the first that responds.
+  // Candidates: /.netlify/functions/proxy (Netlify internal), /proxy (generic)
+  const PROXY_AUTO_DETECT = (() => {
+    let _resolved = null; // null = not yet checked, string = base URL, false = no proxy
+    const CANDIDATES = [
+      '/.netlify/functions/proxy',
+      '/proxy',
+    ];
+    return {
+      async resolve() {
+        if (_resolved !== null) return _resolved || null;
+        for (const path of CANDIDATES) {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 8000);
+            const resp = await fetch(`${location.origin}${path}?url=https://music.163.com/api/dj/hot`, {
+              method: 'GET',
+              signal: ctrl.signal,
+            });
+            clearTimeout(timer);
+            // Any non-network-error response means the function exists.
+            // 403 = host not in allowlist (function IS running, just rejecting our test URL)
+            // 200 = success
+            // 404/500 = function not deployed
+            if (resp.status !== 404) {
+              _resolved = location.origin + path;
+              console.log(`[LX proxy] 检测到代理 @ ${path}`);
+              return _resolved;
+            }
+          } catch { /* network error → try next */ }
+        }
+        _resolved = false; // no proxy found
+        console.warn('[LX proxy] 未检测到本地代理，将跳过Tier2直走Ammo');
+        return null;
+      },
+    };
+  })();
 
 
 
