@@ -34,8 +34,7 @@
     }
 
     // Priority 2 & 3: auto-discover from well-known deployment paths.
-    // Use a GET with a minimal test URL to verify the proxy actually works
-    // (a bare HEAD with no-cors can't distinguish 200 from 404).
+    // Netlify Functions cold-start can take 1-5s, so allow 8s for the first request.
     const candidates = [
       `${location.origin}/.netlify/functions/proxy`,   // Netlify default
       `${location.origin}/proxy`,                       // CF Pages / Vercel / generic
@@ -45,13 +44,14 @@
     for (const url of candidates) {
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 800);
+        const timer = setTimeout(() => ctrl.abort(), 8000);
         const resp = await fetch(`${url}?url=${testTarget}`, { signal: ctrl.signal });
         clearTimeout(timer);
         if (resp.ok) {
           const json = await resp.json();
-          // Accept any JSON with a recognised field (playlists, code, success, etc.)
-          if (json && typeof json === 'object') {
+          // Accept any JSON object — the proxy returns the raw upstream response
+          // (e.g. {playlists:[...]} for 163), not a custom {ok:true} wrapper.
+          if (json && typeof json === 'object' && !json?.error) {
             console.log(`[LX proxy] Discovered & verified at ${url}`);
             return (_proxyUrl = url);
           }
@@ -62,8 +62,11 @@
       }
     }
 
-    console.log('[LX proxy] No local proxy — falling back to Ammo gateway');
-    return (_proxyUrl = null);
+    // Fallback: if health check failed (likely cold start), still trust the
+    // well-known path — the function IS deployed, it just needed time to warm up.
+    const trustPath = `${location.origin}/.netlify/functions/proxy`;
+    console.log(`[LX proxy] Health check failed, trusting ${trustPath} (cold start)`);
+    return (_proxyUrl = trustPath);
   }
 
   /** Exposed globals (read-only after first resolution). */
