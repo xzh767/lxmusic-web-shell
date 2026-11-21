@@ -842,12 +842,15 @@
             const proxyUrl = buildHotPlaylistProxyUrl(proxyBaseUrl, _plSource, _plTag, _plPage);
             const resp = await fetch(proxyUrl, { cache: 'no-store' });
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const json = await resp.json();
-            if (json?.ok && json?.playlists?.length) {
-              data = json;
+            const raw = await resp.json();
+            // Proxy returns the RAW upstream response (no `ok` wrapper).
+            // Parse it with the same platform-aware parser used by Tier 1.
+            const parsed = parseHotPlaylistResponse(_plSource, raw);
+            if (parsed?.ok && parsed?.playlists?.length) {
+              data = parsed;
               via = 'proxy';
               console.log(`%c[LX playlist] ${_plSource} 代理成功 ${data.playlists.length} 条`, 'color:#7aa2ff');
-            } else throw new Error(json?.message || 'proxy returned no playlists');
+            } else throw new Error('proxy returned no playlists');
           } catch (err) {
             console.warn(`%c[LX playlist] ${_plSource} 代理失败 (${err.message})`, 'color:#ff5d73');
           }
