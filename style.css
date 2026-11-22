@@ -437,7 +437,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 /* ============ 播放大窗（replace-view，不浮层）============ */
 /* 作为 .main 的子元素，enter/exit 时切换 active；保留侧栏+工具栏+播放条可见 */
 .main > .player-detail { display: none; }
-.main > .player-detail.active { display: flex; flex-direction: column; }
+.main > .player-detail.active { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .pd-topbar {
   display: flex; align-items: center; gap: 10px;
   padding: 4px 0 8px; margin-bottom: 8px;
