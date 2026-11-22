@@ -43,6 +43,12 @@ body {
 
 .hidden { display: none !important; }
 
+/* Hide Netlify's edge-injected "Powered by Netlify" badge (Free plan).
+   Netlify injects #nl-badge-frame after our HTML; same-document selector hides it. */
+#nl-badge-frame,
+#netlify-badge,
+iframe[src*="netlify"] { display: none !important; }
+
 /* ============ desktop layout: aside(6.6%) + main + player ============ */
 
 .app {
