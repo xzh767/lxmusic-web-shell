@@ -26,7 +26,9 @@
 
   /* ── Proxy helpers ──────────────────────────────────────────────────── */
   async function proxyGet(url, headers) {
-    const base = getProxy();
+    const p = getProxy();
+    if (!p) throw new Error('未检测到边缘代理，排行榜不可用');
+    const base = await p.resolve();
     if (!base) throw new Error('未检测到边缘代理，排行榜不可用');
     const resp = await fetch(base + '/' + encodeURIComponent(url), { cache: 'no-store', headers });
     if (!resp.ok) throw new Error('代理 HTTP ' + resp.status);
@@ -35,7 +37,9 @@
     return j;
   }
   async function proxyPost(url, body, headers) {
-    const base = getProxy();
+    const p = getProxy();
+    if (!p) throw new Error('未检测到边缘代理，排行榜不可用');
+    const base = await p.resolve();
     if (!base) throw new Error('未检测到边缘代理，排行榜不可用');
     const resp = await fetch(base + '/' + encodeURIComponent(url), {
       method: 'POST', cache: 'no-store',
