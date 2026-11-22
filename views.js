@@ -1314,8 +1314,17 @@
       notice.className = 'notice';
       try {
         const res = await LB.getMusic(_lb.platform, _lb.boardId, _lb.page, _lb.limit);
-        const fresh = (res.list || []).map(A.normalizeSong).filter(Boolean);
-        if (append) _lb.songs = _lb.songs.concat(fresh); else _lb.songs = fresh;
+        const rawFresh = (res.list || []).map(A.normalizeSong).filter(Boolean);
+        let freshCount;
+        if (append) {
+          const seen = new Set(_lb.songs.map((s) => s.source + '::' + s.id));
+          const dedup = rawFresh.filter((s) => !seen.has(s.source + '::' + s.id));
+          _lb.songs = _lb.songs.concat(dedup);
+          freshCount = dedup.length;
+        } else {
+          _lb.songs = rawFresh;
+          freshCount = rawFresh.length;
+        }
         notice.classList.add('hidden');
         const sum = $('lbSummary');
         sum.classList.remove('hidden');
@@ -1340,7 +1349,7 @@
           toast(`已推送 ${ok}/${_lb.songs.length} 首到队列`, ok ? 'ok' : 'warning');
         });
         A.renderResults('lbResults', _lb.songs, { emptyText: '该榜单暂无可用曲目。', showPushButton: true });
-        if (fresh.length >= _lb.limit) {
+        if (freshCount > 0 && freshCount >= _lb.limit) {
           more.textContent = '加载更多（下一页）';
           more.classList.remove('hidden');
           more.onclick = () => { _lb.page += 1; loadLbBoard(true); };
