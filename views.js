@@ -172,7 +172,7 @@
   async function fetchDirectSearch(platform, keyword, page) {
     // Per-platform endpoint + params — mirrors lx-music-desktop source.
     const ENDPOINTS = {
-      wy: null, // 需签名（eapi POST），直连必失败 → 跳过 Tier 1，走代理
+      wy: null, // 直连必 CORS 失败 → 跳过 Tier 1，走代理（music.163.com/api/cloudsearch/pc 无需签名）
       tx: { url: 'https://u.y.qq.com/cgi-bin/musicu.fcg',
             buildParams: (kw, p) => new URLSearchParams({
               loginUin: '0', hostUin: '0', format: 'json', inCharset: 'utf8', outCharset: 'utf-8',
@@ -216,19 +216,9 @@
     let fetchOpts = { cache: 'no-store' }; // default GET
     if (kind === 'search') {
       const [platform, keyword, page] = args;
-      // wy: signed eapi POST (browser computes signature, proxy forwards)
+      // wy: plain GET to music.163.com (no signing needed, interface.music.163.com 已废弃)
       if (platform === 'wy') {
-        const crypto = window.LX_CRYPTO;
-        if (!crypto) throw new Error('LX_CRYPTO not loaded');
-        const data = { keyword, limit: 30, offset: (page - 1) * 30, total: page === 1 };
-        const { params } = await crypto.wyEapi('/api/search/song/list/page', data);
-        targetUrl = 'http://interface.music.163.com/eapi/batch';
-        fetchOpts = {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: `params=${params}`,
-          cache: 'no-store',
-        };
+        targetUrl = `https://music.163.com/api/cloudsearch/pc?s=${encodeURIComponent(keyword)}&limit=30&offset=${(page - 1) * 30}&type=1`;
       }
       // mg: signed GET with custom headers (browser computes sign, proxy forwards)
       else if (platform === 'mg') {
@@ -236,7 +226,7 @@
         if (!crypto) throw new Error('LX_CRYPTO not loaded');
         const time = Date.now().toString();
         const { sign, deviceId } = crypto.mgCreateSignature(time, keyword);
-        const searchSwitch = encodeURIComponent(JSON.stringify({ song: 1, album: 0, singer: 0, tagSong: 1, mvSong: 0, bestShow: 1, songlist: 0, lyricSong: 0 }));
+        const searchSwitch = '%7B%22song%22%3A1%2C%22album%22%3A0%2C%22singer%22%3A0%2C%22tagSong%22%3A1%2C%22mvSong%22%3A0%2C%22bestShow%22%3A1%2C%22songlist%22%3A0%2C%22lyricSong%22%3A0%7D';
         targetUrl = `https://jadeite.migu.cn/music_search/v3/search/searchAll?isCorrect=0&isCopyright=1&searchSwitch=${searchSwitch}&pageSize=30&text=${encodeURIComponent(keyword)}&pageNo=${page}&sort=0&sid=USS`;
         fetchOpts = {
           method: 'GET',
@@ -246,7 +236,7 @@
             'timestamp': time,
             'sign': sign,
             'channel': '0146921',
-            'User-Agent': 'Mozilla/5.0 (Linux; U; Android 11.0.0; zh-cn) AppleWebKit/534.30',
+            'User-Agent': 'Mozilla/5.0 (Linux; U; Android 11.0.0; zh-cn; MI 11 Build/OPR1.170623.032) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30',
           },
           cache: 'no-store',
         };
@@ -284,8 +274,11 @@
     if (kind === 'lyric') return data; // already the expected format
     if (kind === 'playlist') return data;
     if (kind === 'search') {
-      if (!data?.ok) throw new Error(data?.message || '搜索失败');
-      return { results: Array.isArray(data.results) ? data.results : [], errors: data.errors || [], via: 'proxy' };
+      // Proxy returns RAW upstream JSON (not wrapped). Normalize per-platform.
+      const platform = args[0];
+      const normalized = normalizeSongResult(platform, data);
+      if (!normalized.results?.length) throw new Error('empty results');
+      return { results: normalized.results, errors: normalized.errors || [], via: 'proxy' };
     }
     throw new Error('unexpected proxy response');
   }
@@ -324,6 +317,25 @@
           duration: Number(s.DURATION) || 0,
           strMediaMid: s.MUSICRID?.replace('MUSIC_', '') || '',
           picture: s.web_artistpic_short ? `https://img.kuwo.cn/star/${s.web_artistpic_short}` : '',
+        })).filter((s) => s.id && s.name),
+        errors: [],
+      };
+    }
+    if (platform === 'mg') {
+      // mg v3 API: songResultData.resultList[0] = [{songId, copyrightId, name, singerList, album, duration, img1, ...}]
+      const rawList = raw?.songResultData?.resultList?.[0] || [];
+      return {
+        results: rawList.map((s) => ({
+          source: 'mg',
+          id: s.songId || s.id || '',
+          songId: s.songId || s.id || '',
+          copyrightId: s.copyrightId || '',
+          name: s.name || '',
+          artist: (s.singerList || []).map((x) => x.name).join(', ') || s.singerName || '',
+          album: s.album || '',
+          duration: Number(s.duration) || 0,
+          picture: (s.img3 || s.img2 || s.img1 || '').replace(/^https?:/, '') ?
+            (s.img3 || s.img2 || s.img1).startsWith('http') ? (s.img3 || s.img2 || s.img1) : 'http://d.musicapp.migu.cn' + (s.img3 || s.img2 || s.img1) : '',
         })).filter((s) => s.id && s.name),
         errors: [],
       };
