@@ -8,10 +8,14 @@ const ALLOWED_HOSTS = new Set([
   'songsearch.kugou.com', 'mplayer.kugou.com', 'krcs.kugou.com',
   'www2.kugou.kugou.com',
   'www.kugou.com',
+  'lyrics.kugou.com',          // kg lyric (two-step search + download)
   'www.kuwo.cn', 'search.kuwo.cn',
-  'wapi.kuwo.cn',
+  'wapi.kuwo.cn', 'm.kuwo.cn', // kw: m.kuwo.cn = lyric (songinfoandlrc)
   'mobileinterfaces.kuwo.cn',
+  'nplserver.kuwo.cn',        // kw by-ID playlist (pl.svc getlistinfo)
   'app.c.nf.migu.cn', 'cscs.migu.cn',
+  'c.musicapp.migu.cn',       // mg: playlist info + lyric resourceinfo (MIGUM2/3)
+  'd.musicapp.migu.cn',       // mg lyric CDN (best-effort; CN-only, may be unreachable from US)
   'jadeite.migu.cn',  // Migu v3 search API (signed)
   'music-ammo-api-gateway.xlz767.dpdns.org',
 ]);
@@ -25,9 +29,14 @@ const DEFAULT_HEADERS = {
   'www.kuwo.cn':                { Referer: 'https://www.kuwo.cn/' },
   'search.kuwo.cn':             { Referer: 'https://www.kuwo.cn/' },
   'wapi.kuwo.cn':               { Referer: 'https://www.kuwo.cn/' },
+  'm.kuwo.cn':                  { Referer: 'https://m.kuwo.cn/' },
+  'nplserver.kuwo.cn':          { Referer: 'https://www.kuwo.cn/' },
   'www2.kugou.kugou.com':       { 'User-Agent': 'Mozilla/5.0', Referer: 'https://www.kugou.com/' },
   'songsearch.kugou.com':       { 'User-Agent': 'Mozilla/5.0', Referer: 'https://www.kugou.com/' },
+  'lyrics.kugou.com':           { 'User-Agent': 'Mozilla/5.0', Referer: 'https://www.kugou.com/' },
   'app.c.nf.migu.cn':           { Referer: 'https://music.migu.cn/' },
+  'c.musicapp.migu.cn':         { Referer: 'https://music.migu.cn/' },
+  'd.musicapp.migu.cn':         { Referer: 'https://music.migu.cn/' },
   'jadeite.migu.cn':            { Referer: 'https://music.migu.cn/' },
 };
 

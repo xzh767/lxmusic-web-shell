@@ -83,44 +83,142 @@
     return lines;
   }
 
-  /** Fetch LRC text using 3-tier architecture: direct → proxy → Ammo fallback. */
-  async function fetchLyric(source, id) {
-    // ── Tier 1: browser direct ──────────────────────────────────────────────
+  /* ══ Native lyric helpers (ammo-free, ported from lx-music-desktop) ═══ */
+
+  /** Fetch a native upstream URL through the edge proxy. Returns parsed JSON or {__raw}. */
+  async function proxyGetNative(targetUrl, extraHeaders) {
+    const base = PROXY_AUTO_DETECT ? await PROXY_AUTO_DETECT.resolve() : null;
+    if (!base) throw new Error('no edge proxy detected');
+    const url = `${base}/${encodeURIComponent(targetUrl)}`;
+    const opts = { cache: 'no-store' };
+    if (extraHeaders) opts.headers = extraHeaders;
+    const resp = await fetch(url, opts);
+    if (!resp.ok) throw new Error(`proxy HTTP ${resp.status}`);
+    const text = await resp.text();
+    try { return JSON.parse(text); } catch { return { __raw: text }; }
+  }
+
+  function base64ToUtf8(b64) {
+    const bin = atob(b64);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  /** tx lyric field: base64-plain LRC (primary) or QRC hex (fallback via 3DES). */
+  async function decodeTxLyricField(field) {
+    if (!field) return '';
+    const C = window.LX_CRYPTO;
+    if (C && /^[0-9a-f]{4,}$/i.test(field)) {
+      try { const out = await C.decodeQrc(field); if (out) return out; } catch { /* fall through */ }
+    }
+    try { return base64ToUtf8(field); } catch { return ''; }
+  }
+
+  /** kw lyric: data.lrclist[] → [mm:ss]line LRC. */
+  function buildKwLrc(lrclist) {
+    if (!Array.isArray(lrclist) || !lrclist.length) return '';
+    const fmt = (sec) => {
+      const s = Number(sec) || 0;
+      const m = String(Math.floor(s / 60)).padStart(2, '0');
+      const ss = String(Math.floor(s % 60)).padStart(2, '0');
+      return `[${m}:${ss}]`;
+    };
+    return lrclist.map((o) => fmt(o.time) + (o.lineLyric || '')).join('\n');
+  }
+
+  /** kg lyric: two-step search+download (KRC → decode via XOR+zlib, LRC → plain). */
+  async function nativeKgLyric(song) {
+    const C = window.LX_CRYPTO;
+    const hdr = { 'KG-RC': '1', 'KG-THash': 'expand_search_manager.cpp:852736169:451', 'User-Agent': 'KuGou2012-9020-ExpandSearchManager' };
+    const name = encodeURIComponent(song.name || '');
+    const hash = encodeURIComponent(song.hash || '');
+    const dur = song.duration || 0;
+    const s1 = await proxyGetNative(
+      `http://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=${name}&hash=${hash}&timelength=${dur}&lrctxt=1`, hdr);
+    const cand = (s1?.body?.candidates || [])[0];
+    if (!cand) return '';
+    const fmt = (cand.krctype == 1 && cand.contenttype != 1) ? 'krc' : 'lrc';
+    const d1 = await proxyGetNative(
+      `http://lyrics.kugou.com/download?ver=1&client=pc&id=${cand.id}&accesskey=${encodeURIComponent(cand.accesskey)}&fmt=${fmt}&charset=utf8`, hdr);
+    const content = d1?.body?.content || '';
+    if (!content) return '';
+    if (fmt === 'krc' && C) { const dec = await C.decodeKrc(content); if (dec) return dec; }
+    return content;
+  }
+
+  /** mg lyric: song.lrcUrl / mrcUrl (MRC → TEA decode; lrc → plain). Best-effort. */
+  async function nativeMgLyric(song) {
+    const C = window.LX_CRYPTO;
+    const url = song.mrcUrl || song.lrcUrl || '';
+    if (!url) return '';
+    const raw = await proxyGetNative(url, { Referer: 'https://music.migu.cn/' });
+    const text = (typeof raw === 'string') ? raw : (raw.__raw ?? (raw.data && typeof raw.data === 'string' ? raw.data : JSON.stringify(raw)));
+    if (!text) return '';
+    if ((song.mrcUrl || (/^[0-9a-f]+$/i.test(text.trim()) && C))) {
+      const dec = C ? C.decryptMrc(text) : '';
+      if (dec) return dec;
+    }
+    return text;
+  }
+
+  /** Native lyric for one platform, fetched through the edge proxy. Returns LRC text or '' . */
+  async function nativeLyricViaProxy(source, id, song) {
+    if (source === 'wy') {
+      const raw = await proxyGetNative(`https://music.163.com/api/song/lyric?id=${id}&lv=1&kv=-1&tv=0`);
+      return parseDirectLyric(raw.__raw !== undefined ? raw.__raw : JSON.stringify(raw), 'wy');
+    }
+    if (source === 'tx') {
+      const raw = await proxyGetNative(
+        `https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=${id}&g_tk=5381&loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq`,
+        { Referer: 'https://y.qq.com/' });
+      const field = raw?.data?.lyric || raw?.data?.tlyric || '';
+      return decodeTxLyricField(field);
+    }
+    if (source === 'kw') {
+      const raw = await proxyGetNative(`http://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId=${id}`, { Referer: 'https://m.kuwo.cn/' });
+      return buildKwLrc(raw?.data?.lrclist || []);
+    }
+    if (source === 'kg') {
+      return nativeKgLyric(song || {});
+    }
+    if (source === 'mg') {
+      return nativeMgLyric(song || {});
+    }
+    return '';
+  }
+
+  /** Fetch LRC text using 3-tier architecture: direct → native proxy → Ammo fallback. */
+  async function fetchLyric(source, id, song) {
+    // ── Tier 1: browser direct (wy/tx; CORS may allow) ────────────────────
     try {
-      console.log(`%c[LX lyric] 直连尝试 ${source}/${id}`, 'color:#7fd6a0');
       const urls = {
         wy: `https://music.163.com/api/song/lyric?id=${id}&lv=1`,
-        tx: `https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=${id}&format=json`,
+        tx: `https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=${id}&g_tk=5381&format=json`,
       };
       const directUrl = urls[source];
       if (directUrl) {
         const resp = await fetch(directUrl, { cache: 'no-store' });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const raw = await resp.text();
-        return parseDirectLyric(raw, source);
+        const out = source === 'tx' ? await decodeTxLyricField(raw) : parseDirectLyric(raw, source);
+        if (out) return out;
       }
     } catch (err) {
       console.info(`%c[LX lyric] 直连失败 ${source} (${err.message})`, 'color:#89ddff');
     }
 
-    // ── Tier 2: auto-detected CORS proxy ─────────────────────────────────────
-    let proxyBaseUrl = null;
+    // ── Tier 2: native upstream via edge proxy (ammo-free) ────────────────
     if (PROXY_AUTO_DETECT) {
-      try { proxyBaseUrl = await PROXY_AUTO_DETECT.resolve(); } catch {}
-    }
-    if (proxyBaseUrl) {
       try {
-        console.log(`%c[LX lyric] 经边缘代理获取 ${source}/${id}`, 'color:#e0af68');
-        const targetUrl = `${AMMO_BASE}/api/lyric.php?source=${encodeURIComponent(source)}&id=${encodeURIComponent(id)}`;
-        const proxyUrl = `${proxyBaseUrl}/${encodeURIComponent(targetUrl)}`;
-        const resp = await fetch(proxyUrl, { cache: 'no-store' });
-        if (!resp.ok) throw new Error(`proxy HTTP ${resp.status}`);
-        const data = await resp.json();
-        if (!data?.ok) throw new Error(data?.message || '歌词暂不可用');
-        console.log(`%c[LX lyric] 代理成功 ${source}/${id}`, 'color:#7aa2ff');
-        return data.lyric || '';
+        console.log(`%c[LX lyric] 原生代理获取 ${source}/${id}`, 'color:#e0af68');
+        const out = await nativeLyricViaProxy(source, id, song);
+        if (out && out.trim()) {
+          console.log(`%c[LX lyric] 原生代理成功 ${source}/${id} (${out.length} 字符)`, 'color:#7aa2ff');
+          return out;
+        }
+        console.warn(`%c[LX lyric] 原生代理返回空，回退 Ammo ${source}`, 'color:#ff9f43');
       } catch (err) {
-        console.warn(`%c[LX lyric] 代理失败 ${source} (${err.message})`, 'color:#ff5d73');
+        console.warn(`%c[LX lyric] 原生代理失败 ${source} (${err.message})`, 'color:#ff5d73');
       }
     }
 
@@ -229,7 +327,7 @@
    * Load lyrics for the given song; source/id come from the app layer.
    * autoOpen=false keeps the panel closed (used when a track starts playing).
    */
-  async function load(source, id, title, autoOpen = true) {
+  async function load(source, id, title, autoOpen = true, song = null) {
     const key = `${source}:${id}`;
     if (key === state.currentSongKey) {
       if (autoOpen) open();
@@ -241,7 +339,7 @@
     if (autoOpen) open();
     render([], title || '加载中…');
     try {
-      const raw = await fetchLyric(source, id);
+      const raw = await fetchLyric(source, id, song);
       state.lines = parseLrc(raw);
       console.log(`%c[LX lyric] 解析出 ${state.lines.length} 行`, 'color:#e0af68');
       render(state.lines, title);

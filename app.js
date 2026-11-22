@@ -182,6 +182,11 @@
       picture: String(raw.picture || raw.picUrl || raw.cover || '').replace(/^http:\/\//i, 'https://'),
       strMediaMid: raw.strMediaMid || '',
       songId: raw.songId ?? null,
+      // Extra fields needed for native lyric resolution (kg needs hash, mg needs contentId/lrcUrl).
+      hash: raw.hash || '',
+      contentId: raw.contentId || '',
+      lrcUrl: raw.lrcUrl || '',
+      mrcUrl: raw.mrcUrl || '',
       qualities: Array.isArray(raw.qualities) ? raw.qualities : [],
     };
   }
@@ -248,7 +253,7 @@
       showNotice('searchNotice', `✅ ${song.name} · 来自 ${result.source}`, 'success');
       if (window.LX_LYRICS) {
         // Load lyrics in the background; the panel only opens on user request.
-        window.LX_LYRICS.load(song.source, song.id, `${song.name} · ${song.artist}`, false).catch(() => {});
+        window.LX_LYRICS.load(song.source, song.id, `${song.name} · ${song.artist}`, false, song).catch(() => {});
       }
       updateMediaSession(song);
       if (options.queue && !options.fromQueue) {

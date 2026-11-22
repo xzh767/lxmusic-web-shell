@@ -106,6 +106,110 @@
     };
   })();
 
+  // Shared proxy singleton — lyrics.js (and any other module) resolves the edge
+  // proxy through window.__LX_PROXY__ instead of re-detecting.
+  window.__LX_PROXY__ = PROXY_AUTO_DETECT;
+
+  /* ══ Native by-ID playlist loaders (ammo-free) ══════════════════════════
+   * Each platform's raw upstream endpoint, fetched through the edge proxy,
+   * normalised to { ok, tracks:[...], playlist:{...} } — the same shape as
+   * the Ammo playlist.php, so openPlaylist() can fall back to Ammo cleanly.
+   * All endpoint URLs/params ported 1:1 from lx-music-desktop source.
+   */
+  const MG_IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_2_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0.3 Mobile/15E148 Safari/604.1';
+
+  /** Fetch a native upstream URL through the edge proxy; returns parsed JSON (or {__raw}). */
+  async function proxyNative(targetUrl, extraHeaders) {
+    const base = await PROXY_AUTO_DETECT.resolve();
+    if (!base) throw new Error('no edge proxy detected');
+    const url = `${base}/${encodeURIComponent(targetUrl)}`;
+    const opts = { cache: 'no-store' };
+    if (extraHeaders) opts.headers = extraHeaders;
+    const resp = await fetch(url, opts);
+    if (!resp.ok) throw new Error(`proxy HTTP ${resp.status}`);
+    const text = await resp.text();
+    try { return JSON.parse(text); } catch { return { __raw: text }; }
+  }
+
+  /** Load a playlist by ID from the native upstream (proxy tier, no Ammo). */
+  async function loadPlaylistNative(platform, id) {
+    if (platform === 'wy') {
+      const raw = await proxyNative(`https://music.163.com/api/playlist/detail?id=${id}&limit=1000`);
+      const pl = raw?.result?.playlist || {};
+      const rawTracks = raw?.result?.tracks || raw?.tracks || [];
+      const tracks = rawTracks.map((s) => ({
+        source: 'wy', id: String(s.id || ''), name: s.name || '',
+        artist: (s.artists || s.ar || []).map((a) => a.name).join(' / '),
+        album: (s.album && s.album.name) || (s.al && s.al.name) || '',
+        duration: Math.round((s.duration || 0) / 1000),
+        picture: s.picUrl || (s.al && s.al.picUrl) || '',
+      })).filter((s) => s.id && s.name);
+      return { ok: true, tracks, playlist: { title: pl.name || id, creator: raw?.result?.creator?.nickname || '', source: 'wy', id } };
+    }
+    if (platform === 'tx') {
+      const raw = await proxyNative(
+        `https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?type=1&json=1&utf8=1&onlysong=0&new_format=1&disstid=${id}&loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0`,
+        { Referer: 'https://y.qq.com/' },
+      );
+      const c0 = raw?.cdlist?.[0] || {};
+      const tracks = (c0.songlist || []).map((s) => ({
+        source: 'tx', id: String(s.mid || s.id || ''), songId: String(s.mid || s.id || ''),
+        strMediaMid: String(s.mid || s.id || ''),
+        name: s.name || s.title || '',
+        artist: (s.singer || []).map((x) => x.name).join(' / '),
+        album: (s.album && typeof s.album === 'object' ? s.album.name : (s.album || s.album_name || '')),
+        duration: Math.round((s.interval || 0) / 1000) || Number(s.time) || 0,
+      })).filter((s) => s.id && s.name);
+      return { ok: true, tracks, playlist: { title: c0.dissname || c0.meta?.title || id, creator: c0.nickname || c0.nick || '', source: 'tx', id } };
+    }
+    if (platform === 'kw') {
+      const raw = await proxyNative(`http://nplserver.kuwo.cn/pl.svc?op=getlistinfo&pid=${id}&pn=0&rn=100&encode=utf8&keyset=pl2012&identity=kuwo&pcmp4=1&vipver=MUSIC_9.0.5.0_W1&newver=1`);
+      const tracks = (raw?.musiclist || []).map((s) => ({
+        source: 'kw', id: String(s.id || ''), songId: String(s.id || ''), strMediaMid: String(s.id || ''),
+        name: s.name || '', artist: s.FARTIST || s.artist || '',
+        album: s.FALBUM || s.album || '',
+        duration: Number(s.FTIMLEN || s.duration || 0),
+        picture: s.musicPic ? (s.musicPic.startsWith('http') ? s.musicPic : 'https:' + s.musicPic) : '',
+      })).filter((s) => s.id && s.name);
+      return { ok: true, tracks, playlist: { title: raw?.title || id, creator: raw?.uname || '', source: 'kw', id } };
+    }
+    if (platform === 'mg') {
+      const hdr = { 'User-Agent': MG_IPHONE_UA, Referer: 'https://m.music.migu.cn/' };
+      const raw = await proxyNative(`https://app.c.nf.migu.cn/MIGUM3.0/resource/playlist/song/v2.0?pageNo=1&pageSize=100&playlistId=${id}`, hdr);
+      const pick = (s) => ['img3', 'img2', 'img1'].map((k) => s[k]).find(Boolean) || '';
+      const tracks = (raw?.data?.songList || []).map((s) => ({
+        source: 'mg', id: String(s.songId || ''), songId: String(s.songId || ''),
+        contentId: String(s.contentId || ''), lrcUrl: s.lrcUrl || '', mrcUrl: s.mrcUrl || '',
+        name: s.songName || '',
+        artist: (s.singerList || []).map((x) => x.name).join(' / '),
+        album: s.album || '', duration: Number(s.duration || 0),
+        picture: (pick(s) && !pick(s).startsWith('http')) ? 'http://d.musicapp.migu.cn' + pick(s) : pick(s),
+      })).filter((s) => s.id && s.name);
+      let info = {};
+      try {
+        const iraw = await proxyNative(`https://c.musicapp.migu.cn/MIGUM3.0/resource/playlist/v2.0?playlistId=${id}`, hdr);
+        info = iraw?.data || {};
+      } catch { /* info is optional */ }
+      return { ok: true, tracks, playlist: { title: info.title || id, creator: info.ownerName || '', source: 'mg', id } };
+    }
+    if (platform === 'kg') {
+      // Kugou special/single by-ID is HTML-scraped (global.data) per source — no clean JSON API.
+      const html = await proxyNative(`http://www2.kugou.kugou.com/yueku/v9/special/single/${id}-5-9999.html`, { Referer: 'https://www.kugou.com/' });
+      const text = html.__raw || JSON.stringify(html);
+      const m = text.match(/global\.data = (\[.*?\]);/);
+      const arr = m ? JSON.parse(m[1]) : [];
+      const tracks = arr.map((s) => ({
+        source: 'kg', id: String(s.songid || s.id || ''), songId: String(s.songid || s.id || ''),
+        hash: s.hash || '',
+        name: s.songname || '', artist: s.singername || '', album: s.album_name || '',
+        duration: Number(s.duration || 0),
+        picture: s.trans_param?.union_cover ? s.trans_param.union_cover.replace('{size}', '300').replace(/^http:/, 'https:') : '',
+      })).filter((s) => s.name);
+      return { ok: true, tracks, playlist: { title: id, creator: '', source: 'kg', id } };
+    }
+    throw new Error(`unknown platform for native playlist: ${platform}`);
+  }
+
 
 
   /**
@@ -304,7 +408,7 @@
       // kg response: data.lists (not data.songlist)
       const songList = raw?.data?.lists || raw?.data?.songlist || [];
       return {
-        results: songList.map((s) => ({ ...s, source: 'kg' })),
+        results: songList.map((s) => ({ ...s, source: 'kg', hash: s.hash || s.FileHash || s.hash320 || '' })),
         errors: [],
       };
     }
@@ -334,7 +438,10 @@
           source: 'mg',
           id: s.songId || s.id || '',
           songId: s.songId || s.id || '',
+          contentId: s.contentId || s.copyrightId || '',
           copyrightId: s.copyrightId || '',
+          lrcUrl: s.lrcUrl || '',
+          mrcUrl: s.mrcUrl || '',
           name: s.name || '',
           artist: (s.singerList || []).map((x) => x.name).join(', ') || s.singerName || '',
           album: s.album || '',
@@ -469,13 +576,24 @@
     $('playlistSummary').classList.add('hidden');
 
     try {
-      const params = new URLSearchParams();
-      params.set('source', platform);
-      params.set('id', id);
-      const data = await window.LX_AMMO.fetchJsonWithRetry(
-        `${AMMO_BASE}/api/playlist.php?${params.toString()}`,
-        { cache: 'no-store' },
-      );
+      // ── Tier 1: native upstream via edge proxy (ammo-free) ──────────────
+      // ── Tier 2: Ammo gateway (last resort) ─────────────────────────────
+      let data;
+      let via = '';
+      try {
+        data = await loadPlaylistNative(platform, id);
+        via = '原生代理';
+      } catch (e) {
+        console.info('[歌单] 原生读取失败，回退 Ammo:', e.message);
+        const params = new URLSearchParams();
+        params.set('source', platform);
+        params.set('id', id);
+        data = await window.LX_AMMO.fetchJsonWithRetry(
+          `${AMMO_BASE}/api/playlist.php?${params.toString()}`,
+          { cache: 'no-store' },
+        );
+        via = 'Ammo';
+      }
       if (!data?.ok) throw new Error(data?.message || '歌单读取失败');
       const tracks = (data.tracks || []).map(A.normalizeSong).filter(Boolean);
       const meta = data.playlist || {};
@@ -538,7 +656,7 @@
       });
 
       A.renderResults('playlistResults', tracks, { emptyText: '该歌单没有可用的曲目。', showPushButton: true });
-      showNotice('playlistNotice', `已载入 ${tracks.length} 首`, 'success');
+      showNotice('playlistNotice', `已载入 ${tracks.length} 首（${via || 'Ammo'}）`, 'success');
     } catch (error) {
       showNotice('playlistNotice', error.message || '歌单读取失败', 'error');
       $('playlistResults').innerHTML = '';
