@@ -172,8 +172,7 @@
   async function fetchDirectSearch(platform, keyword, page) {
     // Per-platform endpoint + params — mirrors lx-music-desktop source.
     const ENDPOINTS = {
-      wy: { url: 'https://interface.music.163.com/eapi/search/web',
-            buildParams: (kw, p) => new URLSearchParams({ s: kw, limit: '30', offset: String((p-1)*30), total: 'true' }).toString() },
+      wy: null, // 需签名（eapi POST），直连必失败 → 跳过 Tier 1，走代理
       tx: { url: 'https://u.y.qq.com/cgi-bin/musicu.fcg',
             buildParams: (kw, p) => new URLSearchParams({
               loginUin: '0', hostUin: '0', format: 'json', inCharset: 'utf8', outCharset: 'utf-8',
@@ -214,28 +213,59 @@
   async function fetchViaProxy(proxyBaseUrl, kind, ...args) {
     // Encode the target upstream URL so the proxy knows what to call.
     let targetUrl;
+    let fetchOpts = { cache: 'no-store' }; // default GET
     if (kind === 'search') {
       const [platform, keyword, page] = args;
-      // Per-platform search URL (mirrors lx-music-desktop; kw uses search.kuwo.cn/r.s)
-      // mg search needs server-side signing → forward to Ammo via proxy (same as lyric/playlist pattern)
-      const mapping = {
-        wy: { u: 'https://interface.music.163.com/eapi/search/web',
-              qs: (kw, p) => `s=${encodeURIComponent(kw)}&limit=30&offset=${(p-1)*30}&total=true` },
-        tx: { u: 'https://u.y.qq.com/cgi-bin/musicu.fcg',
-              qs: (kw, p) => `loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&data=${encodeURIComponent(JSON.stringify({comm:{cv:1602,ct:20},'music.search.SearchCgiService':{module:'music.search.SearchCgiService',method:'DoSearchForQQMusicDesktop',param:{grp:1,num_per_page:30,page_num:p,query:kw,search_type:0}}}))}` },
-        kg: { u: 'https://songsearch.kugou.com/song_search_v2',
-              qs: (kw, p) => `keyword=${encodeURIComponent(kw)}&page=${p}&pagesize=30&token=&platform=web_kuqin&version=10100100&antId=&guid=` },
-        kw: { u: 'https://search.kuwo.cn/r.s',
-              qs: (kw, p) => `client=kt&all=${encodeURIComponent(kw)}&pn=${p-1}&rn=30&uid=794762570&ver=kwplayer_ar_9.2.2.1&vipver=1&show_copyright_off=1&newver=1&ft=music&cluster=0&strategy=2012&encoding=utf8&rformat=json&vermerge=1&mobi=1&issubtitle=1` },
-        // mg: signing is server-side only → forward to Ammo search.php via proxy
-        mg: { u: AMMO_BASE + '/api/search.php',
-              qs: (kw, p) => `source=mg&keyword=${encodeURIComponent(kw)}&page=${p}&limit=30` },
-      };
-      const cfg = mapping[platform];
-      if (!cfg) throw new Error(`unknown platform ${platform} for proxy search`);
-      targetUrl = `${cfg.u}?${cfg.qs(keyword, page)}`;
+      // wy: signed eapi POST (browser computes signature, proxy forwards)
+      if (platform === 'wy') {
+        const crypto = window.LX_CRYPTO;
+        if (!crypto) throw new Error('LX_CRYPTO not loaded');
+        const data = { keyword, limit: 30, offset: (page - 1) * 30, total: page === 1 };
+        const { params } = await crypto.wyEapi('/api/search/song/list/page', data);
+        targetUrl = 'http://interface.music.163.com/eapi/batch';
+        fetchOpts = {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: `params=${params}`,
+          cache: 'no-store',
+        };
+      }
+      // mg: signed GET with custom headers (browser computes sign, proxy forwards)
+      else if (platform === 'mg') {
+        const crypto = window.LX_CRYPTO;
+        if (!crypto) throw new Error('LX_CRYPTO not loaded');
+        const time = Date.now().toString();
+        const { sign, deviceId } = crypto.mgCreateSignature(time, keyword);
+        const searchSwitch = encodeURIComponent(JSON.stringify({ song: 1, album: 0, singer: 0, tagSong: 1, mvSong: 0, bestShow: 1, songlist: 0, lyricSong: 0 }));
+        targetUrl = `https://jadeite.migu.cn/music_search/v3/search/searchAll?isCorrect=0&isCopyright=1&searchSwitch=${searchSwitch}&pageSize=30&text=${encodeURIComponent(keyword)}&pageNo=${page}&sort=0&sid=USS`;
+        fetchOpts = {
+          method: 'GET',
+          headers: {
+            'uiVersion': 'A_music_3.6.1',
+            'deviceId': deviceId,
+            'timestamp': time,
+            'sign': sign,
+            'channel': '0146921',
+            'User-Agent': 'Mozilla/5.0 (Linux; U; Android 11.0.0; zh-cn) AppleWebKit/534.30',
+          },
+          cache: 'no-store',
+        };
+      }
+      // Other platforms: plain GET through proxy
+      else {
+        const mapping = {
+          tx: { u: 'https://u.y.qq.com/cgi-bin/musicu.fcg',
+                qs: (kw, p) => `loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&data=${encodeURIComponent(JSON.stringify({comm:{cv:1602,ct:20},'music.search.SearchCgiService':{module:'music.search.SearchCgiService',method:'DoSearchForQQMusicDesktop',param:{grp:1,num_per_page:30,page_num:p,query:kw,search_type:0}}}))}` },
+          kg: { u: 'https://songsearch.kugou.com/song_search_v2',
+                qs: (kw, p) => `keyword=${encodeURIComponent(kw)}&page=${p}&pagesize=30&token=&platform=web_kuqin&version=10100100&antId=&guid=` },
+          kw: { u: 'https://search.kuwo.cn/r.s',
+                qs: (kw, p) => `client=kt&all=${encodeURIComponent(kw)}&pn=${p-1}&rn=30&uid=794762570&ver=kwplayer_ar_9.2.2.1&vipver=1&show_copyright_off=1&newver=1&ft=music&cluster=0&strategy=2012&encoding=utf8&rformat=json&vermerge=1&mobi=1&issubtitle=1` },
+        };
+        const cfg = mapping[platform];
+        if (!cfg) throw new Error(`unknown platform ${platform} for proxy search`);
+        targetUrl = `${cfg.u}?${cfg.qs(keyword, page)}`;
+      }
     } else if (kind === 'lyric') {
-      // lyric.js passes (platform, id) — build the Ammo-compatible URL.
       const [platform, id] = args;
       targetUrl = `${AMMO_BASE}/api/lyric.php?source=${encodeURIComponent(platform)}&id=${encodeURIComponent(id)}`;
     } else if (kind === 'playlist') {
@@ -246,7 +276,7 @@
     }
 
     const proxyUrl = `${proxyBaseUrl}/${encodeURIComponent(targetUrl)}`;
-    const resp = await fetch(proxyUrl, { cache: 'no-store' });
+    const resp = await fetch(proxyUrl, fetchOpts);
     if (!resp.ok) throw new Error(`proxy HTTP ${resp.status}`);
     const data = await resp.json();
 

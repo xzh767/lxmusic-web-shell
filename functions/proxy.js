@@ -6,19 +6,20 @@ const ALLOWED_HOSTS = new Set([
   'interface.music.163.com', 'music.163.com',
   'u.y.qq.com', 'c.y.qq.com',
   'songsearch.kugou.com', 'mplayer.kugou.com', 'krcs.kugou.com',
-  'www2.kugou.kugou.com',        // 酷狗热门歌单列表（HTTP only — HTTPS 证书对 US IP 验证失败）
+  'www2.kugou.kugou.com',
   'www.kugou.com',
-  'www.kuwo.cn', 'search.kuwo.cn',  // 酷我搜索/推荐歌单
-  'wapi.kuwo.cn',                // 酷我推荐歌单 API
+  'www.kuwo.cn', 'search.kuwo.cn',
+  'wapi.kuwo.cn',
   'mobileinterfaces.kuwo.cn',
   'app.c.nf.migu.cn', 'cscs.migu.cn',
-  'music-ammo-api-gateway.xlz767.dpdns.org',  // Ammo 后端（mg 搜索等需签名的端点经代理转发）
+  'jadeite.migu.cn',  // Migu v3 search API (signed)
+  'music-ammo-api-gateway.xlz767.dpdns.org',
 ]);
 
 // Per-host default headers — some platforms gatekeep by Referer/User-Agent.
 const DEFAULT_HEADERS = {
   'music.163.com':              { Referer: 'https://music.163.com/' },
-  'interface.music.163.com':    { Referer: 'https://music.163.com/' },
+  'interface.music.163.com':    { Referer: 'https://music.163.com/', Cookie: 'os=pc; music_id=; appver=1.2.98; osver=PC' },
   'c.y.qq.com':                 { Referer: 'https://y.qq.com/', 'User-Agent': 'Mozilla/5.0' },
   'u.y.qq.com':                 { Referer: 'https://y.qq.com/', 'User-Agent': 'Mozilla/5.0' },
   'www.kuwo.cn':                { Referer: 'https://www.kuwo.cn/' },
@@ -27,6 +28,7 @@ const DEFAULT_HEADERS = {
   'www2.kugou.kugou.com':       { 'User-Agent': 'Mozilla/5.0', Referer: 'https://www.kugou.com/' },
   'songsearch.kugou.com':       { 'User-Agent': 'Mozilla/5.0', Referer: 'https://www.kugou.com/' },
   'app.c.nf.migu.cn':           { Referer: 'https://music.migu.cn/' },
+  'jadeite.migu.cn':            { Referer: 'https://music.migu.cn/' },
 };
 
 async function proxyRequest(event, context) {
