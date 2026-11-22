@@ -12,9 +12,10 @@
   const $ = (id) => LX_APP ? LX_APP.$(id) : document.getElementById(id);
 
   /* ── Auto-detecting edge proxy (zero-config) ──────────────────────────────
-   * Mirror of views.js proxy system — shared PROXY_AUTO_DETECT singleton.
+   * window.__LX_PROXY__ is set by proxy/auto-proxy.js / views.js, which load
+   * AFTER this module. So read it lazily at call time, not at module load.
    */
-  const PROXY_AUTO_DETECT = window.__LX_PROXY__;
+  const getProxy = () => window.__LX_PROXY__ || null;
 
   const state = { lines: [], activeIndex: -1, url: '', currentSongKey: '' };
   function esc(value) {
@@ -87,7 +88,7 @@
 
   /** Fetch a native upstream URL through the edge proxy. Returns parsed JSON or {__raw}. */
   async function proxyGetNative(targetUrl, extraHeaders) {
-    const base = PROXY_AUTO_DETECT ? await PROXY_AUTO_DETECT.resolve() : null;
+    const base = getProxy() ? await getProxy().resolve() : null;
     if (!base) throw new Error('no edge proxy detected');
     const url = `${base}/${encodeURIComponent(targetUrl)}`;
     const opts = { cache: 'no-store' };
@@ -215,7 +216,7 @@
     }
 
     // ── Tier 2: native upstream via edge proxy (ammo-free) ────────────────
-    if (PROXY_AUTO_DETECT) {
+    if (getProxy()) {
       try {
         console.log(`%c[LX lyric] 原生代理获取 ${source}/${id}`, 'color:#e0af68');
         const out = await nativeLyricViaProxy(source, id, song);
