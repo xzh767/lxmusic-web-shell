@@ -292,14 +292,19 @@
       };
     }
     if (platform === 'tx') {
+      // TX response: data['music.search.SearchCgiService'].data.body.song.list
+      const songList = raw?.['music.search.SearchCgiService']?.data?.body?.song?.list
+        || raw?.data?.song?.list || [];
       return {
-        results: (raw?.data?.song?.list || []).map((s) => ({ ...s, source: 'tx' })),
+        results: songList.map((s) => ({ ...s, source: 'tx' })),
         errors: [],
       };
     }
     if (platform === 'kg') {
+      // kg response: data.lists (not data.songlist)
+      const songList = raw?.data?.lists || raw?.data?.songlist || [];
       return {
-        results: (raw?.data?.songlist || []).map((s) => ({ ...s, source: 'kg' })),
+        results: songList.map((s) => ({ ...s, source: 'kg' })),
         errors: [],
       };
     }
