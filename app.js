@@ -415,7 +415,20 @@
     box.querySelectorAll('[data-play-index]').forEach((button) => {
       button.addEventListener('click', () => {
         const song = normalizeSong(items[Number(button.dataset.playIndex)]);
-        if (song) playSong(song, { queue: [song] });
+        if (!song) return;
+        // 播放并纳入既有队列（不整队替换）：否则排行榜/搜索结果点"播放"会清掉已加载的队列，
+        // 让"正在播放/选中"那行卡住。已存在→定位到它；否则插到当前播放位置（空队列放队首）。
+        const key = songKey(song);
+        let idx = state.queue.findIndex((s) => songKey(s) === key);
+        if (idx === -1) {
+          const at = state.queue.length ? state.queueIndex : 0;
+          state.queue.splice(at, 0, song);
+          idx = at;
+        }
+        state.queueIndex = idx;
+        saveQueue();
+        renderQueue();
+        playSong(song, { fromQueue: true });
       });
     });
     // Push-to-queue handler (used by playlist view only; options.showPushButton must be true)
