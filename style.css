@@ -600,8 +600,12 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .tabbar .nav-item svg { width: 20px; height: 20px; }
   .tabbar .nav-item.active::before { display: none; }
   .tabbar .nav-item.active { color: var(--color-theme); }
-  .playerbar { padding: 0 10px; }
-  .pb-right .vol-wrap { display: none; }
+  .playerbar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px; }
+  .pb-left { width: 100%; min-width: 0; }
+  .pb-center { width: 100%; }
+  .pb-right { display: none; }
+  .pb-progress { width: 100%; max-width: 100%; }
+  .pb-controls { justify-content: flex-end; }
   .search-row { flex-direction: column; }
   .search-row > input, .search-row > select, .search-row > button { flex: none; width: 100%; }
   .section-head { flex-wrap: wrap; }
