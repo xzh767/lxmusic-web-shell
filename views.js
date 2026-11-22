@@ -1261,6 +1261,116 @@
     renderPlatformTabs();
     renderTagChips();
     loadPlaylistPage();
+
+    /* ── 排行榜 (Leaderboard) — 五大平台官方榜单，全走原生代理 ──────────── */
+    const LB = window.LX_LEADERBOARD;
+    const _lb = { platform: 'wy', boardId: null, boardName: '', page: 1, limit: 30, songs: [] };
+
+    function renderLbPlatforms() {
+      const row = $('lbPlatformRow');
+      row.innerHTML = '';
+      LB.PLATFORMS.forEach((p) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pl-plat-btn' + (p.code === _lb.platform ? ' active' : '');
+        b.textContent = p.name;
+        b.addEventListener('click', () => {
+          _lb.platform = p.code; _lb.boardId = null; _lb.songs = [];
+          renderLbPlatforms();
+          renderLbBoards();
+          loadLbBoard(false);
+        });
+        row.appendChild(b);
+      });
+    }
+
+    function renderLbBoards() {
+      const row = $('lbBoardRow');
+      row.innerHTML = '';
+      const boards = LB.getBoards(_lb.platform).list || [];
+      if (!boards.length) { row.innerHTML = '<span class="hint">该平台无榜单</span>'; return; }
+      if (!_lb.boardId) { _lb.boardId = boards[0].bangid; _lb.boardName = boards[0].name; _lb.page = 1; _lb.songs = []; }
+      boards.forEach((bd) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cat-tab' + (_lb.boardId === bd.bangid ? ' active' : '');
+        b.textContent = bd.name;
+        b.addEventListener('click', () => {
+          _lb.boardId = bd.bangid; _lb.boardName = bd.name; _lb.page = 1; _lb.songs = [];
+          renderLbBoards();
+          loadLbBoard(false);
+        });
+        row.appendChild(b);
+      });
+    }
+
+    async function loadLbBoard(append) {
+      if (!_lb.boardId) return;
+      const notice = $('lbNotice');
+      const more = $('lbMoreBtn');
+      more.classList.add('hidden');
+      notice.classList.remove('hidden');
+      notice.textContent = '加载中…';
+      notice.className = 'notice';
+      try {
+        const res = await LB.getMusic(_lb.platform, _lb.boardId, _lb.page, _lb.limit);
+        const fresh = (res.list || []).map(A.normalizeSong).filter(Boolean);
+        if (append) _lb.songs = _lb.songs.concat(fresh); else _lb.songs = fresh;
+        notice.classList.add('hidden');
+        const sum = $('lbSummary');
+        sum.classList.remove('hidden');
+        sum.innerHTML = `
+          <div class="pl-copy">
+            <strong>${esc(_lb.boardName)}</strong>
+            <span>${esc(A.PLATFORM_NAMES[_lb.platform] || _lb.platform)} · 已载 ${_lb.songs.length} 首（第 ${_lb.page} 页）</span>
+          </div>
+          <div class="head-actions">
+            <button type="button" class="secondary-button" id="lbPlayAll">▶ 全部播放</button>
+            <button type="button" class="ghost-button" id="lbPushAll">➕ 推送到队列</button>
+          </div>`;
+        $('lbPlayAll').addEventListener('click', () => {
+          if (!_lb.songs.length) return;
+          A.state.queue = [..._lb.songs]; A.state.queueIndex = 0; A.saveQueue(); A.renderQueue();
+          A.playSong(_lb.songs[0], { fromQueue: true });
+        });
+        $('lbPushAll').addEventListener('click', async (e) => {
+          const btn = e.currentTarget; btn.disabled = true; btn.textContent = '⏳ 推送中…';
+          let ok = 0; for (const s of _lb.songs) { try { await A.resolveAndPush(s); ok++; } catch { /* skip */ } }
+          btn.disabled = false; btn.textContent = '➕ 推送到队列'; A.renderQueue();
+          toast(`已推送 ${ok}/${_lb.songs.length} 首到队列`, ok ? 'ok' : 'warning');
+        });
+        A.renderResults('lbResults', _lb.songs, { emptyText: '该榜单暂无可用曲目。', showPushButton: true });
+        if (fresh.length >= _lb.limit) {
+          more.textContent = '加载更多（下一页）';
+          more.classList.remove('hidden');
+          more.onclick = () => { _lb.page += 1; loadLbBoard(true); };
+        }
+      } catch (err) {
+        notice.className = 'notice';
+        notice.classList.remove('hidden');
+        notice.textContent = '加载失败：' + (err && err.message ? err.message : err);
+      }
+    }
+
+    if (LB) {
+      renderLbPlatforms();
+      renderLbBoards();
+      // Lazy-load the first board only when the user actually opens this view
+      // (avoids 5+ background requests on page load while on the search tab).
+      let _lbLoaded = false;
+      const lbSection = document.querySelector('section[data-view="leaderboard"]');
+      if (lbSection) {
+        const ob = new MutationObserver(() => {
+          if (lbSection.classList.contains('active') && !_lbLoaded) {
+            _lbLoaded = true; loadLbBoard(false); ob.disconnect();
+          }
+        });
+        ob.observe(lbSection, { attributes: true, attributeFilter: ['class'] });
+      } else {
+        loadLbBoard(false);
+      }
+    }
+
     $('loadAmmoButton').addEventListener('click', loadManifest);
     $('lxLoadButton').addEventListener('click', () => loadLxScriptFromFile($('lxSourceFile').files[0]));
     $('lxLoadUrlButton').addEventListener('click', loadLxScriptFromUrl);

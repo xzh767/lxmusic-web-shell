@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#131313">
   <title>LX Music Web Shell</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E🎵%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=20261122a">
+  <link rel="stylesheet" href="style.css?v=20261122b">
 </head>
 <body>
   <div class="app">
@@ -32,6 +32,9 @@
         </button>
         <button class="nav-item" data-view="playlists" title="歌单" aria-label="歌单">
           <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4zm12 0v6l5-3z"/></svg>
+        </button>
+        <button class="nav-item" data-view="leaderboard" title="排行榜" aria-label="排行榜">
+          <svg viewBox="0 0 24 24"><path d="M4 20h16v2H4zM14 6h6V4h-6v2zm-4 12h2V8h-2v10zm-4 0h2v-6H6v6zm12 0h2v-4h-2v4z"/></svg>
         </button>
         <button class="nav-item" data-view="sources" title="源管理" aria-label="源管理">
           <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zM4 6h16v2H4z"/></svg>
@@ -181,6 +184,26 @@
         </div>
       </section>
 
+      <section class="view" data-view="leaderboard">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>排行榜</h2>
+              <p>五大平台官方榜单（网易云 / QQ / 酷我 / 酷狗 / 咪咕），全部走原生接口 + 边缘代理，不依赖弹药。</p>
+            </div>
+          </div>
+          <!-- 平台选择 -->
+          <div class="platform-row" id="lbPlatformRow"></div>
+          <!-- 榜单 chip 行 -->
+          <div id="lbBoardRow" class="tag-row"></div>
+          <!-- 当前榜单信息 + 结果 -->
+          <div id="lbNotice" class="notice hidden"></div>
+          <div id="lbSummary" class="playlist-summary hidden"></div>
+          <div id="lbResults" class="results"></div>
+          <button type="button" id="lbMoreBtn" class="pl-page-btn hidden">加载更多</button>
+        </div>
+      </section>
+
       <section class="view" data-view="sources">
         <div class="card">
           <div class="section-head">
@@ -317,6 +340,10 @@
         <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4zm12 0v6l5-3z"/></svg>
         <span>歌单</span>
       </button>
+      <button class="nav-item" data-view="leaderboard" aria-label="排行榜">
+        <svg viewBox="0 0 24 24"><path d="M4 20h16v2H4zM14 6h6V4h-6v2zm-4 12h2V8h-2v10zm-4 0h2v-6H6v6zm12 0h2v-4h-2v4z"/></svg>
+        <span>排行榜</span>
+      </button>
       <button class="nav-item" data-view="sources" aria-label="源管理">
         <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10z"/></svg>
         <span>源</span>
@@ -333,17 +360,18 @@
 
   <div id="toastBox" class="toast-box"></div>
 
-  <script src="theme.js?v=20261122a" defer></script>
-  <script src="sources.js?v=20261122a" defer></script>
-  <script src="lyrics.js?v=20261122a" defer></script>
-  <script src="app.js?v=20261122a" defer></script>
-  <script src="crypto-utils.js?v=20261122a" defer></script>
+  <script src="theme.js?v=20261122b" defer></script>
+  <script src="sources.js?v=20261122b" defer></script>
+  <script src="lyrics.js?v=20261122b" defer></script>
+  <script src="app.js?v=20261122b" defer></script>
+  <script src="crypto-utils.js?v=20261122b" defer></script>
+  <script src="leaderboard.js?v=20261122b" defer></script>
   <!-- Auto-detecting edge CORS proxy — placed before views.js so proxy discovery
        completes before any search/lyric request is made. If no local proxy exists,
        requests silently fall back to the Ammo gateway (zero-config).
        Deploy proxy/netlify/functions/proxy.js or proxy/_functions/proxy/*.ts alongside
        this project for automatic detection on Netlify / CF Pages. -->
-  <script src="proxy/auto-proxy.js?v=20261122a" defer></script>
-  <script src="views.js?v=20261122a" defer></script>
+  <script src="proxy/auto-proxy.js?v=20261122b" defer></script>
+  <script src="views.js?v=20261122b" defer></script>
 </body>
 </html>
