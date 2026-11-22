@@ -625,6 +625,14 @@
     }
   }
 
+  /** Toggle the player-detail (cover + lyrics) view: open if closed, close if open. */
+  function togglePlayerDetail(song) {
+    if (!song) { toast('还没有播放歌曲', 'warn'); return; }
+    const pdOpen = $('playerDetail')?.classList.contains('active');
+    if (pdOpen) exitPlayerDetail();
+    else enterPlayerDetail(song);
+  }
+
   
   /* ============ CORS proxy via Ammo gateway ============
    * When running on Netlify/Vercel/etc., browser calls to music APIs are blocked
@@ -685,6 +693,7 @@
     PLAY_MODES,
     enterPlayerDetail,
     exitPlayerDetail,
+    togglePlayerDetail,
     corsProxyFetch,
   };
 })();

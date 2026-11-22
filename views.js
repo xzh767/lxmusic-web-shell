@@ -1431,14 +1431,12 @@
     $('prevButton').addEventListener('click', () => A.prevSong());
     $('playModeButton').addEventListener('click', () => A.cyclePlayMode());
     $('lyricsButton').addEventListener('click', () => {
-      if (A.state.current) A.enterPlayerDetail(A.state.current);
-      else toast('还没有播放歌曲', 'warn');
+      A.togglePlayerDetail(A.state.current);
     });
     $('pdBackBtn').addEventListener('click', () => A.exitPlayerDetail());
 
     $('pbCover').addEventListener('click', () => {
-      if (A.state.current) A.enterPlayerDetail(A.state.current);
-      else toast('还没有播放歌曲', 'warn');
+      A.togglePlayerDetail(A.state.current);
     });
     $('favToggleButton').addEventListener('click', () => {
       if (!A.state.current) return toast('还没有播放歌曲', 'warn');
