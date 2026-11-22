@@ -1264,7 +1264,7 @@
 
     /* ── 排行榜 (Leaderboard) — 五大平台官方榜单，全走原生代理 ──────────── */
     const LB = window.LX_LEADERBOARD;
-    const _lb = { platform: 'wy', boardId: null, boardName: '', page: 1, limit: 30, songs: [] };
+    const _lb = { platform: 'wy', boardId: null, boardName: '', page: 1, limit: 30, songs: [], seq: 0 };
 
     function renderLbPlatforms() {
       const row = $('lbPlatformRow');
@@ -1306,14 +1306,23 @@
 
     async function loadLbBoard(append) {
       if (!_lb.boardId) return;
+      const seq = ++_lb.seq; // 代次标记：只有最新一次选择的结果会被应用
       const notice = $('lbNotice');
       const more = $('lbMoreBtn');
       more.classList.add('hidden');
       notice.classList.remove('hidden');
       notice.textContent = '加载中…';
       notice.className = 'notice';
+      if (!append) {
+        // 立即清掉上一个平台/榜单的旧列表并收起汇总条，避免切到新榜单加载完成前
+        // 旧列表仍可见导致误触。append（加载更多）保留已载列表。
+        const box = $('lbResults');
+        if (box) box.innerHTML = '';
+        $('lbSummary')?.classList.add('hidden');
+      }
       try {
         const res = await LB.getMusic(_lb.platform, _lb.boardId, _lb.page, _lb.limit);
+        if (seq !== _lb.seq) return; // 期间又切了平台/榜单——丢弃这份过期结果，防止旧榜盖回
         const rawFresh = (res.list || []).map(A.normalizeSong).filter(Boolean);
         let freshCount;
         if (append) {
@@ -1355,6 +1364,7 @@
           more.onclick = () => { _lb.page += 1; loadLbBoard(true); };
         }
       } catch (err) {
+        if (seq !== _lb.seq) return; // 期间又切了——过期请求的报错不再提示
         notice.className = 'notice';
         notice.classList.remove('hidden');
         notice.textContent = '加载失败：' + (err && err.message ? err.message : err);
