@@ -609,6 +609,7 @@
           <button type="button" class="secondary-button" id="playlistPlayAll">▶ 全部播放</button>
           <button type="button" class="ghost-button" id="playlistPushAll">➕ 推送到队列</button>
           <button type="button" class="ghost-button" id="playlistSave">💾 保存</button>
+          <button type="button" class="ghost-button" id="playlistLxmcExport" title="导出为 lx-music .lxmc 文件（可导入 lx-music-desktop）">⬇ 导出 lxmc</button>
         </div>`;
 
       // ▶ 全部播放：直接入队并开始播放（歌曲需先解析音频）
@@ -654,6 +655,18 @@
         } else {
           toast('歌单已在列表中');
         }
+      });
+
+      // ⬇ 导出 lxmc（lx-music-desktop 可导入；.lxmc = gzip JSON，桌面端 readLxConfigFile 直接识别）
+      $('playlistLxmcExport').addEventListener('click', async () => {
+        if (!tracks.length) return toast('歌单为空', 'warn');
+        if (!window.LX_LXMC) return toast('lxmc 模块未加载', 'err');
+        try {
+          const ext = await window.LX_LXMC.exportFile(tracks, {
+            id: meta.id || id, name: meta.title || id, source: meta.source || platform, sourceListId: meta.id || id,
+          }, 'lx-pl-' + String(meta.id || id));
+          toast(ext === 'lxmc' ? `已导出 ${tracks.length} 首 → .lxmc` : `已导出 ${tracks.length} 首 → .json（浏览器无 gzip，桌面端同样可读）`, 'ok');
+        } catch (e) { toast('导出失败：' + (e.message || e), 'err'); }
       });
 
       A.renderResults('playlistResults', tracks, { emptyText: '该歌单没有可用的曲目。', showPushButton: true });
@@ -858,11 +871,20 @@
 
   async function importFavorites(file) {
     if (!file) return;
+    let raws;
     try {
-      const data = JSON.parse(await file.text());
-      if (!Array.isArray(data)) throw new Error('JSON 必须是数组');
+      if (window.LX_LXMC) {
+        // 统一走 lxmc 解析：.lxmc(gzip)/.json/桌面端 playListPart_v2/本壳收藏数组 JSON 都能读
+        const { songs } = await window.LX_LXMC.parseFile(file);
+        raws = songs;
+      } else {
+        raws = JSON.parse(await file.text());
+        if (!Array.isArray(raws)) throw new Error('JSON 必须是数组');
+      }
+    } catch (e) { return toast(`导入失败：${e.message || e}`, 'err'); }
+    try {
       let added = 0;
-      for (const item of data) {
+      for (const item of raws) {
         const song = A.normalizeSong(item);
         if (!song) continue;
         if (!A.state.favorites.some((f) => A.songKey(f) === A.songKey(song))) {
@@ -876,6 +898,16 @@
     } catch (error) {
       toast(`导入失败：${error.message || error}`, 'err');
     }
+  }
+
+  // 导出收藏为 lx-music .lxmc（桌面端可导入）；不支持 gzip 时自动降级 .json
+  async function exportLxmcFavorites() {
+    if (!A.state.favorites.length) return toast('收藏为空，没有可导出的内容', 'warn');
+    if (!window.LX_LXMC) return toast('lxmc 模块未加载', 'err');
+    try {
+      const ext = await window.LX_LXMC.exportFile(A.state.favorites, { id: 'love', name: '我的收藏', source: 'local' }, 'lx-favorites');
+      toast(ext === 'lxmc' ? `已导出 ${A.state.favorites.length} 首 → .lxmc` : `已导出 ${A.state.favorites.length} 首 → .json`, 'ok');
+    } catch (e) { toast('导出失败：' + (e.message || e), 'err'); }
   }
 
   /* ---------------- wiring ---------------- */
@@ -1425,7 +1457,11 @@
     });
     $('exportFavButton').addEventListener('click', exportFavorites);
     $('importFavButton').addEventListener('click', () => $('importFavInput').click());
-    $('importFavInput').addEventListener('change', () => importFavorites($('importFavInput').files[0]));
+    $('importFavInput').addEventListener('change', () => {
+      importFavorites($('importFavInput').files[0]);
+      $('importFavInput').value = ''; // 允许重选同一文件再次触发
+    });
+    $('exportLxmcButton').addEventListener('click', exportLxmcFavorites);
 
     // Player bar
     $('playButton').addEventListener('click', () => {
