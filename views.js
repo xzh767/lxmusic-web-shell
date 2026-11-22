@@ -135,7 +135,8 @@
   async function loadPlaylistNative(platform, id) {
     if (platform === 'wy') {
       const raw = await proxyNative(`https://music.163.com/api/playlist/detail?id=${id}&limit=1000`);
-      const pl = raw?.result?.playlist || {};
+      // playlist/detail puts meta directly on `result` (result.name / result.creator / result.tracks)
+      const pl = raw?.result?.playlist || raw?.result || {};
       const rawTracks = raw?.result?.tracks || raw?.tracks || [];
       const tracks = rawTracks.map((s) => ({
         source: 'wy', id: String(s.id || ''), name: s.name || '',

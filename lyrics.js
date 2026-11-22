@@ -171,7 +171,8 @@
       const raw = await proxyGetNative(
         `https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=${id}&g_tk=5381&loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq`,
         { Referer: 'https://y.qq.com/' });
-      const field = raw?.data?.lyric || raw?.data?.tlyric || '';
+      // fcg_query_lyric_new returns top-level `lyric` (base64-plain or QRC hex), `translrc`, `romalrc`.
+      const field = raw?.lyric || raw?.translrc || raw?.data?.lyric || '';
       return decodeTxLyricField(field);
     }
     if (source === 'kw') {
@@ -200,8 +201,14 @@
         const resp = await fetch(directUrl, { cache: 'no-store' });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const raw = await resp.text();
-        const out = source === 'tx' ? await decodeTxLyricField(raw) : parseDirectLyric(raw, source);
-        if (out) return out;
+        if (source === 'tx') {
+          let j; try { j = JSON.parse(raw); } catch {}
+          const out = await decodeTxLyricField(j?.lyric || j?.translrc || j?.data?.lyric || '');
+          if (out) return out;
+        } else {
+          const out = parseDirectLyric(raw, source);
+          if (out) return out;
+        }
       }
     } catch (err) {
       console.info(`%c[LX lyric] 直连失败 ${source} (${err.message})`, 'color:#89ddff');
