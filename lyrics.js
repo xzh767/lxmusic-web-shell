@@ -281,10 +281,17 @@
     const el = box.querySelector(`.lyric-line[data-index="${index}"]`);
     if (el) {
       el.classList.add('active');
-      // Manual scrollTop on the lyric box only — independent of any ancestor scroll
+      // Center the active line within the box's own scroll content.
+      // Use getBoundingClientRect (robust to offsetParent) instead of el.offsetTop:
+      // the box is position:static, so a lyric line's offsetParent is <body> and its
+      // offsetTop includes the box's own offset (~330px), which overshot the scroll
+      // and pushed the active line off the top of the visible area.
+      const boxRect = box.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const elContentTop = (elRect.top - boxRect.top) + box.scrollTop;
       const lineHeight = el.offsetHeight || 36;
-      const desiredScroll = el.offsetTop - Math.floor(box.clientHeight / 2) + Math.floor(lineHeight / 2);
-      box.scrollTo({ top: Math.max(0, desiredScroll), behavior: 'smooth' });
+      const desiredScroll = Math.max(0, elContentTop - box.clientHeight / 2 + lineHeight / 2);
+      box.scrollTo({ top: desiredScroll, behavior: 'smooth' });
     }
   }
 
