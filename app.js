@@ -170,21 +170,96 @@
   function normalizeSong(raw) {
     if (!raw) return null;
     const source = raw.source || raw.platform || '';
-    const id = String(raw.id ?? raw.songId ?? raw.musicid ?? '');
+
+    // Per-source id: upstreams put the id in non-standard fields (kw MUSICRID, kg Audioid, tx mid).
+    let id;
+    switch (source) {
+      case 'tx': id = raw.id ?? raw.mid ?? ''; break;
+      case 'kw': id = raw.MUSICRID ?? raw.musicid ?? raw.id ?? ''; break;
+      case 'kg': id = raw.Audioid ?? raw.audio_id ?? raw.ID ?? raw.songid ?? raw.id ?? ''; break;
+      case 'mg': id = raw.songId ?? raw.contentId ?? raw.id ?? ''; break;
+      default:   id = raw.id ?? raw.songId ?? raw.musicid ?? raw.mid ?? ''; break;
+    }
+    id = String(id ?? '');
     if (!source || !id) return null;
+
+    const arrNames = (a) => (Array.isArray(a) ? a.map((x) => x && x.name).filter(Boolean).join(' / ') : '');
+
+    // name
+    let name;
+    if (source === 'kw') name = raw.NAME || raw.name || raw.songname || '';
+    else if (source === 'kg') name = raw.SongName || raw.songname || raw.name || '';
+    else if (source === 'mg') name = raw.songName || raw.name || raw.title || '';
+    else name = raw.name || raw.title || raw.songname || '';
+
+    // artist — QQ/wy/mg use arrays, kw/kg uppercase; already-normalised items carry .artist.
+    let artist;
+    if (source === 'wy') artist = arrNames(raw.ar || raw.artists) || raw.artist || '';
+    else if (source === 'tx') artist = arrNames(raw.singer) || (typeof raw.singer === 'string' ? raw.singer : '') || raw.artist || '';
+    else if (source === 'kw') artist = raw.FARTIST || raw.ARTIST || raw.artist || '';
+    else if (source === 'kg') artist = raw.SingerName || raw.singername || raw.artist || '';
+    else if (source === 'mg') artist = arrNames(raw.singerList) || raw.artist || '';
+    else artist = raw.artist || arrNames(raw.singer) || (typeof raw.singer === 'string' ? raw.singer : '') || raw.singerName || '';
+    if (artist && typeof artist === 'object') artist = arrNames(artist) || artist.name || '';
+
+    // album
+    let album;
+    if (source === 'wy') album = (raw.al && raw.al.name) || raw.album || '';
+    else if (source === 'tx') album = (typeof raw.album === 'object' ? raw.album.name : raw.album) || raw.album_name || '';
+    else if (source === 'kw') album = raw.ALBUM || raw.FALBUM || raw.album || '';
+    else if (source === 'kg') album = raw.AlbumName || raw.album_name || raw.album || '';
+    else album = raw.album || raw.albumName || '';
+
+    // duration (seconds); some sources return ms → normalise.
+    let dur = Number(raw.interval ?? raw.DURATION ?? raw.HQDuration ?? raw.duration ?? 0) || 0;
+    if (dur > 10000) dur = Math.round(dur / 1000);
+    const duration = Math.round(dur);
+
+    // picture — relative paths become absolute; http → https (broken URLs fall back to 🎵 in the row).
+    let picture = '';
+    if (source === 'wy') picture = (raw.al && raw.al.picUrl) || raw.picUrl || raw.picture || '';
+    else if (source === 'kw') {
+      picture = raw.web_albumpic_short || raw.MVPIC || raw.PIC || raw.picture || '';
+      if (picture && !/^https?:/i.test(picture)) picture = 'http://n.mstatic.cn/album/' + picture;
+    }
+    else if (source === 'kg') {
+      picture = raw.Image || raw.AlbumImage || (raw.trans_param && raw.trans_param.union_cover) || raw.picture || '';
+      picture = String(picture).replace('{size}', '300');
+    }
+    else if (source === 'mg') {
+      const rel = ['img3', 'img2', 'img1'].map((k) => raw[k]).find(Boolean);
+      picture = rel ? (/^https?:/i.test(rel) ? rel : 'http://d.musicapp.migu.cn' + rel) : (raw.picture || '');
+    }
+    else picture = raw.picture || raw.picUrl || raw.cover || '';
+    picture = String(picture || '').replace(/^http:\/\//i, 'https://');
+
+    // platform-specific extras used by audio resolution / lyric lookup
+    // The edge gateway returns already-unified items where the key identifier lives in `id`
+    // (tx: the media mid, kg: the 32-hex FileHash) — recover strMediaMid / hash from it.
+    const isMid = (v) => typeof v === 'string' && /^[0-9A-Za-z]{12,15}$/.test(v);
+    const isHexHash = (v) => typeof v === 'string' && /^[0-9A-F]{32}$/i.test(v);
+    const strMediaMid = source === 'tx' ? (raw.strMediaMid || raw.mid || (isMid(raw.id) ? raw.id : '')) : (raw.strMediaMid || '');
+    const hash = source === 'kg'
+      ? (raw.HQFileHash || raw.SQFileHash || raw.FileHash || raw.hash || (isHexHash(raw.id) ? raw.id : ''))
+      : (raw.hash || '');
+    const contentId = source === 'mg' ? (raw.contentId || id) : (raw.contentId || '');
+
+    // kugou search wraps highlight in <1>…</1>; strip residual markup from display fields.
+    const clean = (v) => String(v == null ? '' : v).replace(/<[^>]*>/g, '');
+    name = clean(name); artist = clean(artist); album = clean(album);
+
     return {
       id,
       source,
-      name: raw.name || raw.title || raw.songname || '未知歌曲',
-      artist: raw.artist || raw.singer || raw.singerName || '未知歌手',
-      album: raw.album || raw.albumName || '',
-      duration: Number(raw.duration) || 0,
-      picture: String(raw.picture || raw.picUrl || raw.cover || '').replace(/^http:\/\//i, 'https://'),
-      strMediaMid: raw.strMediaMid || '',
+      name: name || '未知歌曲',
+      artist: artist || '未知歌手',
+      album: album || '',
+      duration,
+      picture,
+      strMediaMid,
       songId: raw.songId ?? null,
-      // Extra fields needed for native lyric resolution (kg needs hash, mg needs contentId/lrcUrl).
-      hash: raw.hash || '',
-      contentId: raw.contentId || '',
+      hash,
+      contentId,
       lrcUrl: raw.lrcUrl || '',
       mrcUrl: raw.mrcUrl || '',
       qualities: Array.isArray(raw.qualities) ? raw.qualities : [],
