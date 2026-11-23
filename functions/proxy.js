@@ -46,6 +46,23 @@ const DEFAULT_HEADERS = {
 };
 
 async function proxyRequest(event, context) {
+  // CORS preflight: the browser sends OPTIONS with Access-Control-Request-* when the
+  // caller (a CN proxy override, or same-origin PWA) uses custom headers (kg cover POST
+  // sends KG-RC/KG-THash; migu search sends sign/deviceId/...). Answer it directly so
+  // cross-origin requests that carry custom headers actually go through.
+  if (event.httpMethod === 'OPTIONS') {
+    return {
+      statusCode: 204,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+        'Access-Control-Allow-Headers': '*',
+        'Access-Control-Max-Age': '86400',
+      },
+      body: '',
+    };
+  }
+
   const url = new URL(event.rawUrl || `http://local${event.path}`);
   let targetUrl = url.searchParams.get('url');
 

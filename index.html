@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="LXMusic">
-  <link rel="stylesheet" href="style.css?v=20261124b">
+  <link rel="stylesheet" href="style.css?v=20261124c">
 </head>
 <body>
   <div class="app">
@@ -224,6 +224,7 @@
             <button class="tab active" data-tab="manifest">Manifest</button>
             <button class="tab" data-tab="lxjs">LX 脚本</button>
             <button class="tab" data-tab="http">HTTP</button>
+            <button class="tab" data-tab="proxy">代理</button>
           </div>
           <div class="tab-panel active" data-tab="manifest">
             <label for="manifestUrl">Manifest URL</label>
@@ -256,6 +257,18 @@
             <div class="search-row" style="margin-top:8px;">
               <button id="httpLoadButton" type="button" class="primary-button">装载</button>
             </div>
+          </div>
+          <div class="tab-panel" data-tab="proxy">
+            <label for="proxyBase">边缘代理地址（CORS 转发代理）</label>
+            <input id="proxyBase" type="url" placeholder="https://your-cn-proxy.example.com/proxy" autocomplete="url">
+            <div class="search-row" style="margin-top:8px;">
+              <button id="proxySaveButton" type="button" class="primary-button">保存</button>
+              <button id="proxyTestButton" type="button" class="ghost-button">测试</button>
+              <button id="proxyClearButton" type="button" class="ghost-button">清除</button>
+            </div>
+            <div id="proxyTestNotice" class="notice hidden"></div>
+            <p class="hint">代理协议：<code>GET/POST {base}/{encodeURIComponent(上游URL)}</code>，把浏览器请求转发到各平台上游（kugou/kuwo/migu 等）。填一个 <b>CN 出口</b>的代理后，酷狗/酷我搜索、封面、歌词都走 CN 直连，快且不抖，弹药只做最后兜底。当前 US 代理被 kugou geo 封锁（返回空），务必用 CN 代理。</p>
+            <p class="hint">参考 <code>functions/proxy.js</code>（含 POST 转发 + kugou/kuwo/migu 头注入）部署到你的 CN 主机。</p>
           </div>
           <div id="loaderNotice" class="notice hidden"></div>
         </div>
@@ -369,22 +382,22 @@
 
   <div id="toastBox" class="toast-box"></div>
 
-  <script src="theme.js?v=20261124b" defer></script>
-  <script src="sources.js?v=20261124b" defer></script>
-  <script src="lyrics.js?v=20261124b" defer></script>
-  <script src="app.js?v=20261124b" defer></script>
-  <script src="crypto-utils.js?v=20261124b" defer></script>
-  <script src="leaderboard.js?v=20261124b" defer></script>
+  <script src="theme.js?v=20261124c" defer></script>
+  <script src="sources.js?v=20261124c" defer></script>
+  <script src="lyrics.js?v=20261124c" defer></script>
+  <script src="app.js?v=20261124c" defer></script>
+  <script src="crypto-utils.js?v=20261124c" defer></script>
+  <script src="leaderboard.js?v=20261124c" defer></script>
   <!-- lx-music (.lxmc) 导入/导出模块（gzip JSON），桌面端可互通；须先于 views.js 加载 -->
-  <script src="lxmc.js?v=20261124b" defer></script>
+  <script src="lxmc.js?v=20261124c" defer></script>
   <!-- Auto-detecting edge CORS proxy — placed before views.js so proxy discovery
        completes before any search/lyric request is made. If no local proxy exists,
        requests silently fall back to the Ammo gateway (zero-config).
        Deploy proxy/netlify/functions/proxy.js or proxy/_functions/proxy/*.ts alongside
        this project for automatic detection on Netlify / CF Pages. -->
-  <script src="proxy/auto-proxy.js?v=20261124b" defer></script>
-  <script src="views.js?v=20261124b" defer></script>
-  <script src="cover.js?v=20261124b" defer></script>
+  <script src="proxy/auto-proxy.js?v=20261124c" defer></script>
+  <script src="views.js?v=20261124c" defer></script>
+  <script src="cover.js?v=20261124c" defer></script>
   <script>
     // PWA service worker — only on https (required); conservative (never caches audio/API).
     if ("serviceWorker" in navigator && /^https:/.test(location.protocol)) {
