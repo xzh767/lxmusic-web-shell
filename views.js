@@ -72,57 +72,37 @@
   // Candidates: /.netlify/functions/proxy (Netlify internal), /proxy (generic)
   const PROXY_AUTO_DETECT = (() => {
     let _resolved = null; // null = not yet checked, string = base URL, false = no proxy
-    const OVERRIDE_KEY = 'lx_proxy_override';
-    // A user-set CN proxy base wins; otherwise try the built-in same-origin candidates.
-    const candidates = () => {
-      const list = [];
-      const o = (typeof localStorage !== 'undefined' && localStorage.getItem(OVERRIDE_KEY) || '').trim().replace(/\/+$/, '');
-      if (o) list.push({ base: o, label: o });
-      for (const p of ['/.netlify/functions/proxy', '/proxy']) {
-        list.push({ base: location.origin + p, label: p });
-      }
-      return list;
-    };
-    const PROBE_TARGET = 'https://music.163.com/api/dj/hot';
+    const CANDIDATES = [
+      '/.netlify/functions/proxy',
+      '/proxy',
+    ];
     return {
       async resolve() {
         if (_resolved !== null) return _resolved || null;
-        for (const { base, label } of candidates()) {
+        for (const path of CANDIDATES) {
           try {
             const ctrl = new AbortController();
             const timer = setTimeout(() => ctrl.abort(), 8000);
-            const resp = await fetch(`${base}/${encodeURIComponent(PROBE_TARGET)}`, {
+            const resp = await fetch(`${location.origin}${path}?url=https://music.163.com/api/dj/hot`, {
               method: 'GET',
               signal: ctrl.signal,
             });
             clearTimeout(timer);
-            // Any non-network-error response means the proxy is running.
-            // 403 = host not in allowlist (proxy IS up, just rejecting our probe host)
+            // Any non-network-error response means the function exists.
+            // 403 = host not in allowlist (function IS running, just rejecting our test URL)
             // 200 = success
-            // 404 = proxy not deployed at this path
+            // 404/500 = function not deployed
             if (resp.status !== 404) {
-              _resolved = base;
-              console.log(`[LX proxy] 检测到代理 @ ${label}`);
+              _resolved = location.origin + path;
+              console.log(`[LX proxy] 检测到代理 @ ${path}`);
               return _resolved;
             }
           } catch { /* network error → try next */ }
         }
         _resolved = false; // no proxy found
-        console.warn('[LX proxy] 未检测到代理，将跳过Tier2直走Ammo');
+        console.warn('[LX proxy] 未检测到本地代理，将跳过Tier2直走Ammo');
         return null;
       },
-      // Manual override (CN proxy). Re-detects on next resolve().
-      setOverride(url) {
-        const v = (url || '').trim();
-        if (v) localStorage.setItem(OVERRIDE_KEY, v.replace(/\/+$/, ''));
-        else localStorage.removeItem(OVERRIDE_KEY);
-        _resolved = null; // force re-resolve
-        return v || null;
-      },
-      getOverride() {
-        try { return (localStorage.getItem(OVERRIDE_KEY) || '').trim(); } catch { return ''; }
-      },
-      invalidate() { _resolved = null; },
     };
   })();
 
@@ -242,6 +222,12 @@
    * @returns {{results, errors, via}}
    */
   async function searchPlatform(platform, keyword, page) {
+    // 酷狗搜索：浏览器直连必 CORS 失败；US 边缘代理对 kugou 按 UA/限流门控、常返空、不稳。
+    // 直接走 CN 弹药网关（稳定不抖）——让 KG 老老实实走 ammo。
+    if (platform === 'kg') {
+      return searchViaAmmo(platform, keyword, page);
+    }
+
     // ── Tier 1: browser direct ──────────────────────────────────────────────
     try {
       console.log(`%c[LX search] 直连尝试 ${platform}`, 'color:#7fd6a0');
@@ -275,8 +261,13 @@
     }
 
     // ── Tier 3: Ammo gateway (last resort) ──────────────────────────────────
+    return searchViaAmmo(platform, keyword, page);
+  }
+
+  /** Ammo gateway search — the reliable CN last resort (and the only path for kugou). */
+  async function searchViaAmmo(platform, keyword, page) {
     try {
-      console.log(`%c[LX search] 最终走 Ammo 网关 ${platform}`, 'color:#c792ea');
+      console.log(`%c[LX search] ${platform} 走 Ammo 网关`, 'color:#c792ea');
       const data = await window.LX_AMMO.fetchJsonWithRetry(
         `${AMMO_BASE}/api/search.php?source=${encodeURIComponent(platform)}&keyword=${encodeURIComponent(keyword)}&page=${page}&limit=30`,
         { cache: 'no-store' },
@@ -1457,50 +1448,6 @@
     $('lxLoadButton').addEventListener('click', () => loadLxScriptFromFile($('lxSourceFile').files[0]));
     $('lxLoadUrlButton').addEventListener('click', loadLxScriptFromUrl);
     $('httpLoadButton').addEventListener('click', loadHttpSource);
-
-    // ── 代理（CN 出口）override：让 kugou/kuwo 搜索+封面走 CN，不抖不 geo 封锁 ──
-    const proxyBase = $('proxyBase');
-    const proxyNotice = $('proxyTestNotice');
-    if (proxyBase) proxyBase.value = (window.__LX_PROXY__ && window.__LX_PROXY__.getOverride()) || '';
-    const showProxyNotice = (msg, ok) => {
-      proxyNotice.textContent = msg;
-      proxyNotice.className = 'notice' + (ok ? '' : '') + ' ' + (ok ? '' : 'warn');
-      proxyNotice.classList.remove('hidden');
-    };
-    async function testProxyBase() {
-      const base = (proxyBase.value || '').trim().replace(/\/+$/, '');
-      if (!base) { showProxyNotice('先填写代理地址再测试。', false); return; }
-      showProxyNotice('测试中…', true);
-      const target = 'https://songsearch.kugou.com/song_search_v2?keyword='
-        + encodeURIComponent('晴天') + '&page=1&pagesize=30&token=&platform=web_kuqin&version=10100100&antId=&guid=';
-      try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 15000);
-        const resp = await fetch(`${base}/${encodeURIComponent(target)}`, { method: 'GET', signal: ctrl.signal });
-        clearTimeout(timer);
-        if (resp.status === 404) { showProxyNotice('404：该路径没有代理函数。请确认部署路径（见 hint）。', false); return; }
-        if (resp.status === 403) { showProxyNotice('403：代理在线但未放行 songsearch.kugou.com。需把 kugou 域名加入代理 allowlist。', false); return; }
-        const d = await resp.json();
-        const lists = (d.data && d.data.lists) || [];
-        if (lists.length > 0) showProxyNotice(`✓ 可用：kugou 返回 ${lists.length} 条。保存后立即生效。`, true);
-        else showProxyNotice(`代理在线，但 kugou 返回 0 条（该代理出口仍被 geo 封锁/限流）。请换 CN 出口代理。`, false);
-      } catch (err) {
-        showProxyNotice('请求失败：' + (err && err.message ? err.message : err) + '（跨域/未放行/不可达）。', false);
-      }
-    }
-    if (window.__LX_PROXY__) {
-      $('proxySaveButton').addEventListener('click', () => {
-        const v = (proxyBase.value || '').trim();
-        window.__LX_PROXY__.setOverride(v);
-        showProxyNotice(v ? '已保存，代理切换为 CN 出口：' + v + '（下次搜索/封面即时生效）' : '已清除覆盖，回退到内置代理。', true);
-      });
-      $('proxyTestButton').addEventListener('click', testProxyBase);
-      $('proxyClearButton').addEventListener('click', () => {
-        window.__LX_PROXY__.setOverride('');
-        proxyBase.value = '';
-        showProxyNotice('已清除覆盖。', true);
-      });
-    }
     $('clearAmmoButton').addEventListener('click', () => {
       window.LX_AMMO.registry.sources = [];
       window.LX_AMMO.registry.persist();
