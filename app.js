@@ -217,9 +217,11 @@
     state.lastQuality = pickQuality(song);
     updatePlayerBar(song);
     showNotice('searchNotice', `正在解析：${song.name} · ${PLATFORM_NAMES[song.source] || song.source} · ${state.lastQuality}`, 'info');
+    setPlayerResolving(true);
+    if (!options.fromQueue) toast(`⏳ 正在解析 ${song.name} · ${PLATFORM_NAMES[song.source] || song.source} 音频…`, 'info');
 
     const registry = window.LX_AMMO?.registry;
-    if (!registry) return;
+    if (!registry) { setPlayerResolving(false); toast('Ammo 未初始化，无法解析音频', 'err'); return; }
     try {
       const result = await registry.resolveWithFallback(
         song.source,
@@ -251,6 +253,7 @@
       $('qualityBadge').textContent = QUALITY_LABELS[state.lastQuality] || state.lastQuality;
       $('qualityBadge').classList.remove('hidden');
       showNotice('searchNotice', `✅ ${song.name} · 来自 ${result.source}`, 'success');
+      setPlayerResolving(false);
       if (window.LX_LYRICS) {
         // Load lyrics in the background; the panel only opens on user request.
         window.LX_LYRICS.load(song.source, song.id, `${song.name} · ${song.artist}`, false, song).catch(() => {});
@@ -267,6 +270,7 @@
       console.error('[播放] 解析失败', error);
       showNotice('searchNotice', `解析失败：${error.message || error}`, 'error');
       toast('解析失败，已尝试所有途径', 'err');
+      setPlayerResolving(false);
     }
   }
 
@@ -285,6 +289,14 @@
     saveQueue();
     renderQueue();
     return normalized;
+  }
+
+  // 播放条"解析中"视觉：封面上加旋转环，resolve 完成即消失。不破坏既有 UI。
+  function setPlayerResolving(on) {
+    const c = $('pbCover');
+    if (c) c.classList.toggle('resolving', !!on);
+    const badge = $('pbResolvingBadge');
+    if (badge) { badge.classList.toggle('hidden', !on); if (on) badge.textContent = '解析中…'; }
   }
 
   function updatePlayerBar(song) {

@@ -401,6 +401,19 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   cursor: pointer;
 }
 .pb-cover img { width: 100%; height: 100%; object-fit: cover; }
+/* 解析中：封面上旋转环 + 右侧"解析中"脉冲徽章，感知加载且不破坏布局 */
+.pb-cover { position: relative; }
+.pb-cover.resolving::after {
+  content: '';
+  position: absolute; inset: 0;
+  border: 2px solid var(--color-primary-alpha-200, rgba(255,255,255,.25));
+  border-top-color: var(--color-theme, #fff);
+  border-radius: inherit;
+  animation: pb-spin .8s linear infinite;
+}
+@keyframes pb-spin { to { transform: rotate(360deg); } }
+.pill-resolving { animation: pb-pulse 1.1s ease-in-out infinite; }
+@keyframes pb-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 .pb-meta { min-width: 0; display: flex; flex-direction: column; }
 .pb-meta strong { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-meta span { color: var(--color-font-600); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -501,6 +514,15 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 700px) {
   .pd-body { flex-direction: column; }
   .pd-cover { width: min(160px, 48%); }
+}
+/* 桌面：播放详情定宽居中，左栏(封面)定宽、歌词栏限宽，避免宽屏下左窄/中缝大/右空洞 */
+@media (min-width: 701px) {
+  .pd-body { max-width: 860px; width: 100%; margin: 0 auto; align-items: flex-start; gap: 32px; }
+  .pd-left { flex: 0 0 300px; width: 300px; max-height: none; overflow: visible; }
+  .pd-cover { width: 300px; }
+  .pd-progress { width: 300px; max-width: 300px; }
+  .pd-right { flex: 1 1 0; min-width: 0; max-width: 460px; }
+  .lyrics-content { padding: 14px 10px 60px; }
 }
 /* Player bar & detail panel icon buttons — SVG circular style */
 #playerbar .icon-button,

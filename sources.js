@@ -447,6 +447,28 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
   }
 
+  /* 解析 URL 缓存：单曲循环/重放/隔一会再播同一首时命中缓存，不再打 ammo。
+   * 内存(本会话内即时复用) + localStorage(跨刷新, 带 TTL)。key = source|id|quality。 */
+  const URL_CACHE_KEY = 'lx-web-shell-url-cache-v1';
+  const URL_CACHE_TTL = 30 * 60 * 1000; // 30min
+  const _urlCache = (() => {
+    try { return JSON.parse(localStorage.getItem(URL_CACHE_KEY) || '{}') || {}; }
+    catch { return {}; }
+  })();
+  function _urlCachePersist() {
+    try {
+      const keys = Object.keys(_urlCache);
+      if (keys.length > 300) keys.sort((a, b) => _urlCache[a].ts - _urlCache[b].ts).slice(0, keys.length - 300).forEach((k) => delete _urlCache[k]);
+      localStorage.setItem(URL_CACHE_KEY, JSON.stringify(_urlCache));
+    } catch { /* 存储满/禁用则仅留内存 */ }
+  }
+  function _urlCacheGet(key) {
+    const e = _urlCache[key];
+    if (!e) return null;
+    if (Date.now() - (e.ts || 0) > URL_CACHE_TTL) { delete _urlCache[key]; _urlCachePersist(); return null; }
+    return e;
+  }
+
   const registry = {
     sources: [],
 
@@ -517,6 +539,15 @@
 
     /** Resolve through every enabled source, first success wins. */
     async resolveWithFallback(platform, id, quality, musicInfo, options = {}) {
+      // URL 缓存命中 → 直接返回，不打 ammo（单曲循环/重放/隔一会再播同一首）
+      if (!options.noCache) {
+        const key = `${platform}|${id}|${quality}`;
+        const hit = _urlCacheGet(key);
+        if (hit && hit.url) {
+          console.log(`%c[LX ammo] ⚡ 缓存命中 ${platform}#${id} ${quality}（跳过 ammo）`, 'color:#7fd6a0');
+          return { ...hit, source: hit.source || 'cache' };
+        }
+      }
       const errors = [];
       const candidates = this.active();
       if (!candidates.length) {
@@ -526,6 +557,10 @@
         try {
           const result = await source.resolve(platform, id, quality, musicInfo);
           console.log(`%c[LX ammo] ✅ ${source.name} 解析成功`, 'color:#7fd6a0', result);
+          if (result && result.url && !options.noCache) {
+            _urlCache[`${platform}|${id}|${quality}`] = { url: result.url, mime: result.mime, source: source.name, ts: Date.now() };
+            _urlCachePersist();
+          }
           return { ...result, source: source.name };
         } catch (error) {
           console.warn(`%c[LX ammo] ❌ ${source.name}: ${error.message || error}`, 'color:#e0af68');

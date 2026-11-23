@@ -1128,7 +1128,8 @@
         card.addEventListener('click', () => openPlaylistById(pl.source, pl.id));
         grid.appendChild(card);
       }
-      if ((_plPage + 1) * PL_LIMIT < (data.total || 0)) {
+      // 咪咕 recommend 是固定树（非分页），禁用"加载更多"避免重复
+      if (_plSource !== 'mg' && (_plPage + 1) * PL_LIMIT < (data.total || 0)) {
         moreBtn.classList.remove('hidden');
         moreBtn.disabled = false;
         moreBtn.textContent = '加载更多';
@@ -1230,9 +1231,11 @@
         })).filter((p) => p.id && p.title) };
       }
       if (platform === 'mg') {
-        // Ammo returns {ok:true, playlists:[...]}; raw nested tree flattened by pl_hot_mg
-        const items = Array.isArray(raw?.playlists) ? raw.playlists
-                      : Array.isArray(raw?.contents) ? flattenMgTree(raw.contents) : [];
+        // 咪咕 playlist-square-recommend：响应为 { code, info, data: { contents: [嵌套树] } }
+        // 歌单 = 树里 resType/resourceType=2021 的节点；flattenMgTree 已去重
+        const contents = Array.isArray(raw?.data?.contents) ? raw.data.contents
+                       : Array.isArray(raw?.contents) ? raw.contents : [];
+        const items = Array.isArray(raw?.playlists) ? raw.playlists : flattenMgTree(contents);
         return { ok: true, total: items.length, playlists: items.map((p) => ({
           id: String(p.id ?? ''), source: 'mg', title: p.title ?? '',
           creator: p.creator ?? '', cover: (p.cover ?? '').replace(/^http:/, 'https:'),
@@ -1243,16 +1246,21 @@
     }
 
     /** Recursively flatten Migu's nested content tree to extract resourceType=2021 items. */
-    function flattenMgTree(obj, results = []) {
+    function flattenMgTree(obj, results = [], seen = new Set()) {
       if (!obj) return results;
-      if (Array.isArray(obj)) { obj.forEach((i) => flattenMgTree(i, results)); return results; }
+      if (Array.isArray(obj)) { obj.forEach((i) => flattenMgTree(i, results, seen)); return results; }
       if (typeof obj !== 'object') return results;
-      const resType = String(obj.resourceType ?? '');
-      if (resType === '2021' && obj.resId) {
-        results.push({ id: String(obj.resId), title: obj.txt || obj.contentName || '', cover: obj.img || obj.img2 || '' });
+      // 咪咕歌单节点：resType/resourceType/logEvent.resourceType === '2021'，id 在 resId/logEvent.resourceId
+      const resType = String(obj.resType ?? obj.resourceType ?? obj.logEvent?.resourceType ?? '');
+      const resId = obj.resId ?? obj.logEvent?.resourceId;
+      if (resType === '2021' && resId && !seen.has(String(resId))) {
+        seen.add(String(resId));
+        let cover = obj.img || obj.img2 || '';
+        if (cover && !/^https?:/i.test(cover)) cover = 'http://d.musicapp.migu.cn' + cover;
+        results.push({ id: String(resId), title: obj.txt || obj.logEvent?.contentName || '', creator: '', cover });
       }
       for (const v of Object.values(obj)) {
-        if (v && typeof v === 'object') flattenMgTree(v, results);
+        if (v && typeof v === 'object') flattenMgTree(v, results, seen);
       }
       return results;
     }
@@ -1353,9 +1361,11 @@
         $('lbSummary')?.classList.add('hidden');
       }
       try {
+        console.info(`[排行榜] 加载 ${A.PLATFORM_NAMES[_lb.platform]||_lb.platform} · ${_lb.boardName} · 第${_lb.page}页 limit=${_lb.limit}`);
         const res = await LB.getMusic(_lb.platform, _lb.boardId, _lb.page, _lb.limit);
         if (seq !== _lb.seq) return; // 期间又切了平台/榜单——丢弃这份过期结果，防止旧榜盖回
         const rawFresh = (res.list || []).map(A.normalizeSong).filter(Boolean);
+        console.info(`[排行榜] 成功：本页 ${rawFresh.length} 首，累计 ${_lb.songs.length + rawFresh.length} 首`, rawFresh.length ? rawFresh[0] : null);
         let freshCount;
         if (append) {
           const seen = new Set(_lb.songs.map((s) => s.source + '::' + s.id));
@@ -1397,6 +1407,7 @@
         }
       } catch (err) {
         if (seq !== _lb.seq) return; // 期间又切了——过期请求的报错不再提示
+        console.error(`[排行榜] 加载失败 ${A.PLATFORM_NAMES[_lb.platform]||_lb.platform} · ${_lb.boardName} 第${_lb.page}页:`, err);
         notice.className = 'notice';
         notice.classList.remove('hidden');
         notice.textContent = '加载失败：' + (err && err.message ? err.message : err);
