@@ -50,7 +50,7 @@
     let img = info.image || '';
     const sz = info.imgsize && info.imgsize[0];
     if (img && sz) img = img.replace('{size}', String(sz));
-    return img.replace(/^http:/i, 'https://');
+    return img.replace(/^http:\/\//i, 'https://');
   }
 
   // migu: batch resourceinfo. `contentId`/`songId` is the resource id.
@@ -67,7 +67,7 @@
     );
     const first = (Array.isArray(d.resource) ? d.resource[0] : d.resource) || (Array.isArray(d) ? d[0] : d) || {};
     const img = first.image || first.albumImage || first.img || first.coverUrl || '';
-    return String(img).replace(/^http:/i, 'https://');
+    return String(img).replace(/^http:\/\//i, 'https://');
   }
 
   function resolve(source, song) {
