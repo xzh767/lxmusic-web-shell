@@ -10,6 +10,7 @@ const ALLOWED_HOSTS = new Set([
   'mobilecdnbj.kugou.com',  // kg leaderboard (api/v3/rank/song, plain GET)
   'www.kugou.com',
   'lyrics.kugou.com',          // kg lyric (two-step search + download)
+  'media.store.kugou.com',     // kg per-song cover (POST, KG-RC/KG-THash)
   'www.kuwo.cn', 'search.kuwo.cn',
   'wapi.kuwo.cn', 'm.kuwo.cn', // kw: m.kuwo.cn = lyric (songinfoandlrc)
   'mobileinterfaces.kuwo.cn',

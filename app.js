@@ -259,6 +259,7 @@
       strMediaMid,
       songId: raw.songId ?? null,
       hash,
+      albumId: raw.albumId || raw.AlbumID || raw.album_id || '',
       contentId,
       lrcUrl: raw.lrcUrl || '',
       mrcUrl: raw.mrcUrl || '',
@@ -482,7 +483,9 @@
       const faved = state.favorites.some((f) => songKey(f) === key);
       const cover = song.picture
         ? `<img src="${esc(song.picture)}" alt="" loading="lazy" onerror="this.parentNode.textContent='🎵'">`
-        : '🎵';
+        : (song.source === 'kg' || song.source === 'mg')
+          ? `<img class="cover-lazy" data-lazycover="${index}" alt="" style="width:100%;height:100%;object-fit:cover;opacity:.35">`
+          : '🎵';
       return `
         <article class="result-row ${isPlaying ? 'playing' : ''}">
           <div class="result-cover">${cover}</div>
@@ -498,6 +501,23 @@
           </div>
         </article>`;
     }).join('');
+
+    // Lazy per-song covers for platforms whose response omits the image (kugou/migu):
+    // fetch through the edge proxy (original lx-music-desktop approach) and fill the row.
+    if (window.LX_COVER) {
+      box.querySelectorAll('[data-lazycover]').forEach((img) => {
+        const s = normalizeSong(items[Number(img.dataset.lazycover)]);
+        if (!s) { img.remove(); img.parentElement.textContent = '🎵'; return; }
+        window.LX_COVER.resolve(s.source, s).then((url) => {
+          if (!img.isConnected) return;
+          if (url) { img.src = url; img.style.opacity = '1'; }
+          else { img.remove(); img.parentElement.textContent = '🎵'; }
+        }).catch(() => {
+          if (!img.isConnected) return;
+          img.remove(); img.parentElement.textContent = '🎵';
+        });
+      });
+    }
 
     box.querySelectorAll('[data-play-index]').forEach((button) => {
       button.addEventListener('click', () => {

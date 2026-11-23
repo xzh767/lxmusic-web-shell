@@ -517,11 +517,12 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 /* 桌面：播放详情定宽居中，左栏(封面)定宽、歌词栏限宽，避免宽屏下左窄/中缝大/右空洞 */
 @media (min-width: 701px) {
-  .pd-body { max-width: 860px; width: 100%; margin: 0 auto; align-items: flex-start; gap: 32px; }
-  .pd-left { flex: 0 0 300px; width: 300px; max-height: none; overflow: visible; }
+  .pd-body { max-width: 860px; width: 100%; margin: 0 auto; gap: 32px; }
+  /* 仅让封面列贴顶，不拉伸；歌词列(.pd-right)保持 stretch 到全高 → 内部滚动+自动滚动可用 */
+  .pd-left { flex: 0 0 300px; width: 300px; max-height: none; overflow: visible; align-self: flex-start; }
   .pd-cover { width: 300px; }
   .pd-progress { width: 300px; max-width: 300px; }
-  .pd-right { flex: 1 1 0; min-width: 0; max-width: 460px; }
+  .pd-right { flex: 1 1 0; min-width: 0; min-height: 0; max-width: 460px; }
   .lyrics-content { padding: 14px 10px 60px; }
 }
 /* Player bar & detail panel icon buttons — SVG circular style */
