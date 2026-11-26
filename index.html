@@ -272,6 +272,19 @@
           </div>
           <div id="ammoList" class="ammo-list"></div>
         </div>
+        <div class="card">
+          <div class="section-head compact">
+            <div>
+              <h2>自动换源</h2>
+              <p>当前源无法解析时，按「歌名+歌手」严格匹配（版本标记/时长/歌手一致性），跨平台寻找同曲并继续播放/下载。移植自 lx-music-desktop 的换源逻辑。</p>
+            </div>
+          </div>
+          <label class="switch-row">
+            <input type="checkbox" id="autoSwitchSource">
+            <span class="switch-label">自动换源（播放 + 下载）</span>
+          </label>
+          <p class="hint">默认开启。换源尝试时播放条会显示「尝试切换到其他来源…」；全部候选失败才报错，并提示可手动到搜索页指定其他来源。</p>
+        </div>
       </section>
     </main>
 
@@ -383,7 +396,8 @@
        Deploy proxy/netlify/functions/proxy.js or proxy/_functions/proxy/*.ts alongside
        this project for automatic detection on Netlify / CF Pages. -->
   <script src="proxy/auto-proxy.js?v=20261124d" defer></script>
-  <script src="views.js?v=20261124d" defer></script>
+  <script src="otherSource.js?v=20261126a" defer></script>
+  <script src="views.js?v=20261126a" defer></script>
   <script src="cover.js?v=20261124d" defer></script>
   <script>
     // PWA service worker — only on https (required); conservative (never caches audio/API).

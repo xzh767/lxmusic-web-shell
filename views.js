@@ -1515,21 +1515,33 @@
       if (!A.state.current) return toast('还没有播放歌曲', 'warn');
       const song = A.state.current;
       const quality = $('qualitySelect').value;
+      const O = window.LX_OTHER_SOURCE;
+      const platName = (p) => window.LX_AMMO?.PLATFORM_NAMES?.[p] || p;
       toast(`正在解析 ${quality} 直链…`, 'ok');
-      window.LX_AMMO.registry.resolveWithFallback(song.source, song.id, quality, {
-        id: song.id, source: song.source, name: song.name, artist: song.artist,
-        songmid: song.id, strMediaMid: song.strMediaMid || song.id, hash: song.id, type: quality,
-      }).then((result) => {
-        console.log('%c[LX download] 解析成功', 'color:#7fd6a0', { quality, url: result.url?.slice(0, 80) });
+      const resolve = O
+        ? O.resolveWithAutoSwitch(song, quality, {
+            // 诚信边界：每次尝试换源都向用户展示「尝试切换到其他来源…」+ 具体平台/歌名
+            onCandidate: (cand) => toast(`尝试切换到其他来源…（${platName(cand.source)} · ${cand.name} · ${cand.artist}）`, 'info'),
+          })
+        : window.LX_AMMO.registry.resolveWithFallback(song.source, song.id, quality, {
+            id: song.id, source: song.source, name: song.name, artist: song.artist,
+            songmid: song.id, strMediaMid: song.strMediaMid || song.id, hash: song.id, type: quality,
+          });
+      resolve.then((result) => {
+        const played = result.switchedTo ? result.song : song;
+        console.log('%c[LX download] 解析成功', 'color:#7fd6a0', { quality, url: result.url?.slice(0, 80), switched: result.switchedTo || null });
         const a = document.createElement('a');
         a.href = result.url;
-        a.download = `${song.name} - ${song.artist}.${quality.startsWith('flac') ? 'flac' : 'mp3'}`;
+        a.download = `${played.name} - ${played.artist}.${quality.startsWith('flac') ? 'flac' : 'mp3'}`;
         document.body.appendChild(a);
         a.click();
         a.remove();
+        if (result.switchedTo) toast(`原源不可用，已自动换源下载（${platName(result.switchedTo)}）`, 'ok');
       }).catch((error) => {
         console.warn('%c[LX download] 解析失败', 'color:#e0af68', error.details || error.message);
-        toast(`下载解析失败：${error.message || error}`, 'err');
+        // 换源全败时给出原版同款的诚实指引（toggle_source_failed 语义）
+        const hint = O && O.settings.autoSwitchSource ? '；可手动到搜索页指定其他来源下载' : '';
+        toast(`下载解析失败：${error.message || error}${hint}`, 'err');
       });
     });
 
@@ -1648,6 +1660,23 @@
     }
 
     renderAmmoList();
+
+    /* 自动换源：注入跨平台搜索器/平台表/归一化器，绑定「源管理」里的开关 */
+    if (window.LX_OTHER_SOURCE) {
+      window.LX_OTHER_SOURCE.init({
+        searcher: searchPlatform,
+        platforms: PLATFORM_ORDER,
+        normalize: A.normalizeSong,
+      });
+      const sw = $('autoSwitchSource');
+      if (sw) {
+        sw.checked = window.LX_OTHER_SOURCE.settings.autoSwitchSource;
+        sw.addEventListener('change', () => {
+          window.LX_OTHER_SOURCE.settings.autoSwitchSource = sw.checked;
+          toast(sw.checked ? '自动换源已开启：当前源不可用时会尝试切换到其他来源' : '自动换源已关闭', 'ok');
+        });
+      }
+    }
 
     console.groupCollapsed('[LX Web Shell] 初始化');
     console.log('弹药:', window.LX_AMMO.registry.sources.map((s) => ({ id: s.id, name: s.name, kind: s.kind })));

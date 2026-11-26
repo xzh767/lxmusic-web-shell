@@ -298,26 +298,35 @@
 
     const registry = window.LX_AMMO?.registry;
     if (!registry) { setPlayerResolving(false); toast('Ammo 未初始化，无法解析音频', 'err'); return; }
+    const O = window.LX_OTHER_SOURCE;
+    const platName = (p) => window.LX_AMMO?.PLATFORM_NAMES?.[p] || p;
+    const musicInfoFor = (s) => ({
+      id: s.id,
+      source: s.source,
+      name: s.name,
+      artist: s.artist,
+      album: s.album,
+      songmid: s.id,
+      strMediaMid: s.strMediaMid || s.id,
+      musicid: s.id,
+      hash: s.id,
+      copyrightId: s.id,
+      type: state.lastQuality,
+    });
     try {
-      const result = await registry.resolveWithFallback(
-        song.source,
-        song.id,
-        state.lastQuality,
-        {
-          id: song.id,
-          source: song.source,
-          name: song.name,
-          artist: song.artist,
-          album: song.album,
-          songmid: song.id,
-          strMediaMid: song.strMediaMid || song.id,
-          musicid: song.id,
-          hash: song.id,
-          copyrightId: song.id,
-          type: state.lastQuality,
-        },
-      );
-      dbg('play', `✅ 解析成功 via ${result.source}`, { url: result.url?.slice(0, 100), ms: Math.round(performance.now() - t0) });
+      const result = O
+        ? await O.resolveWithAutoSwitch(song, state.lastQuality, {
+            musicInfoFor,
+            // 诚信边界：每次换源尝试都明确告知用户正在做什么（原版 toggle_source_try 语义）
+            onCandidate: (cand) => showNotice(
+              'searchNotice',
+              `尝试切换到其他来源…（${platName(cand.source)} · ${cand.name} · ${cand.artist}）`,
+              'info',
+            ),
+          })
+        : await registry.resolveWithFallback(song.source, song.id, state.lastQuality, musicInfoFor(song));
+      const played = result.switchedTo ? result.song : song;
+      dbg('play', `✅ 解析成功 via ${result.source}${result.switchedTo ? `（自动换源 ${result.switchedFrom}→${result.switchedTo}）` : ''}`, { url: result.url?.slice(0, 100), ms: Math.round(performance.now() - t0) });
       state.currentUrl = result.url;
       audio.src = result.url;
       audio.volume = state.volume;
@@ -328,23 +337,36 @@
       $('httpWarning').classList.toggle('hidden', !result.url.startsWith('http://'));
       $('qualityBadge').textContent = QUALITY_LABELS[state.lastQuality] || state.lastQuality;
       $('qualityBadge').classList.remove('hidden');
-      showNotice('searchNotice', `✅ ${song.name} · 来自 ${result.source}`, 'success');
+      showNotice(
+        'searchNotice',
+        result.switchedTo
+          ? `✅ ${played.name} · 原源不可用，已自动换源至 ${platName(result.switchedTo)}`
+          : `✅ ${song.name} · 来自 ${result.source}`,
+        'success',
+      );
       setPlayerResolving(false);
+      if (result.switchedTo) {
+        // UI 诚实：实际在播的是换源后的曲目，播放条同步显示
+        state.current = played;
+        updatePlayerBar(played);
+      }
       if (window.LX_LYRICS) {
         // Load lyrics in the background; the panel only opens on user request.
-        window.LX_LYRICS.load(song.source, song.id, `${song.name} · ${song.artist}`, false, song).catch(() => {});
+        window.LX_LYRICS.load(played.source, played.id, `${played.name} · ${played.artist}`, false, played).catch(() => {});
       }
-      updateMediaSession(song);
+      updateMediaSession(played);
       if (options.queue && !options.fromQueue) {
         state.queue = options.queue;
-        state.queueIndex = options.queue.findIndex((item) => songKey(item) === songKey(song));
+        state.queueIndex = state.queue.findIndex((item) => songKey(item) === songKey(song));
         saveQueue();
         renderQueue();
       }
     } catch (error) {
       dbg('play', `❌ 解析失败`, { error: error.message, details: error.details });
       console.error('[播放] 解析失败', error);
-      showNotice('searchNotice', `解析失败：${error.message || error}`, 'error');
+      // 换源全败时给出与原版 toggle_source_failed 同款的诚实指引
+      const hint = O && O.settings.autoSwitchSource ? '；可手动到搜索页指定其他来源播放' : '';
+      showNotice('searchNotice', `解析失败：${error.message || error}${hint}`, 'error');
       toast('解析失败，已尝试所有途径', 'err');
       setPlayerResolving(false);
     }

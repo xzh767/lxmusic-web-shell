@@ -221,6 +221,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 .hint { font-size: 11px; color: var(--color-font-600); margin-top: 5px; }
 .hint.warn { color: #e0af68; }
+.switch-row { display: flex; align-items: center; gap: 9px; padding: 8px 2px; cursor: pointer; user-select: none; }
+.switch-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: #7fd6a0; cursor: pointer; flex: none; }
+.switch-label { font-size: 13px; font-weight: 500; }
 
 /* ---- notices / toast ---- */
 .notice {
