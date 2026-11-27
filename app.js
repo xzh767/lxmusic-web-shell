@@ -778,16 +778,17 @@
   
   /* ============ CORS proxy via Ammo gateway ============
    * When running on Netlify/Vercel/etc., browser calls to music APIs are blocked
-   * by CORS. This module routes them through Ammo's /api/proxy.php which adds
-   * Access-Control-Allow-Origin headers. Ammo runs on xlz767.dpdns.org so it acts
-   * as a reliable middleman regardless of deployment target.
+   * by CORS. This module routes them through the ammo gateway's /api/corsproxy.php
+   * which adds Access-Control-Allow-Origin headers. The gateway base comes from
+   * config (window.LX_CONFIG.ammoBase) so no site-specific URL is committed.
    */
   const CORSAIR_API = window.LX_WEB_SHELL_CORSAIR_API ||
-    'https://music-ammo-api-gateway.xlz767.dpdns.org/api/corsproxy.php';
+    ((window.LX_CONFIG && window.LX_CONFIG.ammoBase) ? window.LX_CONFIG.ammoBase + '/api/corsproxy.php' : '');
 
   async function corsProxyFetch(url, options = {}) {
     // If Ammo already served this request with CORS headers, return directly
-    if (url.startsWith(CORSAIR_API)) return fetch(url, options);
+    if (CORSAIR_API && url.startsWith(CORSAIR_API)) return fetch(url, options);
+    if (!CORSAIR_API) return fetch(url, options); // no gateway configured → direct (may CORS-fail)
     // Route through Ammo proxy
     const encoded = encodeURIComponent(url);
     const proxyUrl = `${CORSAIR_API}?url=${encoded}`;

@@ -12,7 +12,7 @@
 
 const { EVENT_NAMES, request, on, send } = globalThis.lx
 
-const GATEWAY = 'https://music-ammo-api-gateway.xlz767.dpdns.org'
+const GATEWAY = 'https://your-ammo-gateway.example.com'
 const RESOLVE_API = `${GATEWAY}/api/resolve.php`
 
 const MUSIC_QUALITY = {

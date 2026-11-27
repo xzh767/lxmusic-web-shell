@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# Generic template. `scripts/build-seo.js` writes a site-specific robots.txt (with the
+# Sitemap directive) into dist/ at build time; this file is the leak-free default.

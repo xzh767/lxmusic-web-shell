@@ -8,7 +8,7 @@
 这些官方接口**不返回 CORS 头**，浏览器无法直连：
 
 ```
-$ curl -I -X OPTIONS https://interface.music.163.com/eapi/batch -H 'Origin: https://music.xlz767.dpdns.org'
+$ curl -I -X OPTIONS https://interface.music.163.com/eapi/batch -H 'Origin: https://your-site.example.com'
 HTTP/2 200
 # 没有 access-control-allow-origin
 ```

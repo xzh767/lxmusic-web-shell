@@ -594,7 +594,7 @@
     },
   };
 
-  const DEFAULT_AMMO_MANIFEST = 'https://music-ammo-api-gateway.xlz767.dpdns.org/manifest.json';
+  const DEFAULT_AMMO_MANIFEST = ((window.LX_CONFIG && window.LX_CONFIG.ammoBase) || '') + '/manifest.json';
   const DEFAULT_AMMO_FLAG = 'lx-web-shell-default-ammo-v1';
 
   async function ensureDefaultAmmo() {

@@ -16,7 +16,7 @@
 | 直连 | mg | `app.c.nf.migu.cn/pc/bmw/page-data/playlist-square-recommend/v1.0` | 浏览器直接 fetch | 需 `templateVersion=2` |
 | 代理 | wy/tx/kw/mg | 同上，经 Netlify Function 转发 | 直连 CORS 失败时自动切换 | ✅ 已验证 wy/tx/kw/mg 均 200 |
 | 代理 | kg | 同上 | 直连 CORS 失败时 | ❌ Netlify US 节点无法连通 `www2.kugou.kugou.com`，返回 502，属预期降级 |
-| Ammo | 所有平台 | `music-ammo-api-gateway.xlz767.dpdns.org/api/playlist.php?type=hot&source={wy|tx|kg|kw|mg}` | 代理也失败时 | 最终兜底，`pl_hot_*` 全部已实现 |
+| Ammo | 所有平台 | `your-ammo-gateway.example.com/api/playlist.php?type=hot&source={wy|tx|kg|kw|mg}` | 代理也失败时 | 最终兜底，`pl_hot_*` 全部已实现 |
 
 ---
 
@@ -30,7 +30,7 @@
 | 直连 | kw | `search.kuwo.cn/r.s?client=kt&all=&pn=0&rn=30&uid=...&ver=...` | 浏览器直连被 CORS 拦截 |
 | 直连 | mg | 不支持（需签名） | 跳过 Tier 1/2，直接走 Ammo |
 | 代理 | wy/tx/kg/kw | 同上，经 Netlify 边缘代理转发 | ✅ 已验证 kw 返回 `周杰伦` 3条；tx/wy/kg 需直连测试 |
-| Ammo | 所有平台 | `music-ammo-api-gateway.xlz767.dpdns.org/api/search.php?source=&keyword=&page=&limit=30` | 最终兜底，全平台支持 |
+| Ammo | 所有平台 | `your-ammo-gateway.example.com/api/search.php?source=&keyword=&page=&limit=30` | 最终兜底，全平台支持 |
 
 > 注：搜索的 Tier 1（直连）实际成功率较低（各平台 API 普遍无 CORS 头），主要靠代理和 Ammo。
 > mg 搜索必须走 Ammo（签名复杂，无法代理转发）。
@@ -43,7 +43,7 @@
 |------|------|------|
 | 直连 | 各平台 lyrics API（lx-source 提供） | `lyrics.js` Tier 1 |
 | 代理 | 经边缘代理转发 | `lyrics.js` Tier 2，`fetchViaProxy(proxy, 'lyric', platform, id)` |
-| Ammo | `music-ammo-api-gateway.xlz767.dpdns.org/api/lyric.php?source=&id=` | `lyrics.js` Tier 3 |
+| Ammo | `your-ammo-gateway.example.com/api/lyric.php?source=&id=` | `lyrics.js` Tier 3 |
 
 ---
 
@@ -72,7 +72,7 @@
 
 | 请求 | 说明 |
 |------|------|
-| `corsProxyFetch(url)` → `CORSAIR_API?url=...` | `music-ammo-api-gateway.xlz767.dpdns.org/api/corsproxy.php` — Ammo 自带的 CORS 代理，用于兜底直连失败的请求 |
+| `corsProxyFetch(url)` → `CORSAIR_API?url=...` | `your-ammo-gateway.example.com/api/corsproxy.php` — Ammo 自带的 CORS 代理，用于兜底直连失败的请求 |
 
 > 与 Netlify 边缘代理是**并行**关系：`corsProxyFetch` 在 `app.js` 中定义，用于歌词/音频解析等场景；Netlify 代理用于搜索/歌单等场景。
 

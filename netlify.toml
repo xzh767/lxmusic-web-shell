@@ -1,2 +1,9 @@
 [build]
+# The repo is a generic template. This build injects site-specific SEO + config
+# (canonical, og:url, JSON-LD, sitemap, robots, config.local.js) into dist/ from the
+# SEO_BASE / AMMO_BASE env vars, or falls back to generic values if unset.
+# CI: set SEO_BASE + AMMO_BASE in Netlify → Environment so the live deploy carries
+# real values while the public repo stays leak-free.
+command = "node scripts/build-seo.js"
+publish = "dist"
 functions = "functions"

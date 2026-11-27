@@ -63,7 +63,7 @@ git push -u origin master
 
 ### 3. 在线体验
 
-👉 https://lxmusic-webshell.netlify.app/
+部署后填入你自己的站点地址（本仓库不记录任何人的部署 URL，避免泄露站点信息）。
 
 ### 可选：手动指定代理地址
 

@@ -12,8 +12,12 @@ const ALLOWED_HOSTS = new Set([
   'wapi.kuwo.cn',                // 酷我推荐歌单 API
   'mobileinterfaces.kuwo.cn',
   'app.c.nf.migu.cn', 'cscs.migu.cn',
-  'music-ammo-api-gateway.xlz767.dpdns.org',  // Ammo 后端（mg 搜索等需签名的端点经代理转发）
 ]);
+
+// Site-specific ammo gateway host: set AMMO_BASE env var; its host is allowlisted here.
+if (process.env.AMMO_BASE) {
+  try { ALLOWED_HOSTS.add(new URL(process.env.AMMO_BASE).hostname); } catch { /* ignore */ }
+}
 
 // Per-host default headers — some platforms gatekeep by Referer/User-Agent.
 const DEFAULT_HEADERS = {

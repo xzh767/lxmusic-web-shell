@@ -6,6 +6,34 @@
   <meta name="description" content="LX Music Web Shell — a source-agnostic music search and playback frontend with pluggable resolver backends.">
   <meta name="theme-color" content="#131313">
   <title>LX Music Web Shell</title>
+
+  <!-- ══ SEO (generic template) ════════════════════════════════════════════
+       The committed version is a generic template with NO site-specific URLs,
+       so the public repo leaks nothing. `scripts/build-seo.js` injects the real
+       domain (canonical, og:url, absolute og:image, JSON-LD) into dist/ at build
+       time from `seo.local.json` / environment. Relative og:image below is fine
+       for a generic clone and is made absolute for the live deploy. -->
+  <meta name="robots" content="index, follow">
+  <meta name="author" content="LX Music Web Shell">
+  <meta name="application-name" content="LX Music Web Shell">
+  <meta name="apple-mobile-web-app-title" content="LXMusic">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="LX Music Web Shell">
+  <meta property="og:title" content="LX Music Web Shell">
+  <meta property="og:description" content="A source-agnostic music search & playback web shell with pluggable resolver backends.">
+  <meta property="og:image" content="icons/icon-512.png">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LX Music Web Shell">
+  <meta name="twitter:description" content="A source-agnostic music search & playback web shell with pluggable resolver backends.">
+  <meta name="twitter:image" content="icons/icon-512.png">
+
+  <!-- config: generic template first, then the gitignored local override (real site values) -->
+  <script src="config.js"></script>
+  <script src="config.local.js" onerror="console.warn('[LX config] config.local.js 缺失，使用通用默认')"></script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E🎵%3C/text%3E%3C/svg%3E">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -13,7 +41,6 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="LXMusic">
   <link rel="stylesheet" href="style.css?v=20261124d">
 </head>
 <body>
@@ -231,7 +258,7 @@
             <div class="search-row" style="margin-top:8px;">
               <button id="loadAmmoButton" type="button" class="primary-button">装载</button>
             </div>
-            <p class="hint">示例：https://music-ammo-api-gateway.xlz767.dpdns.org/manifest.json</p>
+            <p class="hint">示例：https://your-ammo-gateway.example.com/manifest.json（你的私有网关；值来自 config，不入库）</p>
           </div>
           <div class="tab-panel" data-tab="lxjs">
             <label for="lxSourceFile">选择 LX 音源脚本（.js）</label>

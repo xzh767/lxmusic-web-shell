@@ -20,8 +20,13 @@ const ALLOWED_HOSTS = new Set([
   'c.musicapp.migu.cn',       // mg: playlist info + lyric resourceinfo (MIGUM2/3)
   'd.musicapp.migu.cn',       // mg lyric CDN (best-effort; CN-only, may be unreachable from US)
   'jadeite.migu.cn',  // Migu v3 search API (signed)
-  'music-ammo-api-gateway.xlz767.dpdns.org',
 ]);
+
+// The ammo gateway host is site-specific and must NOT be committed. Set the AMMO_BASE
+// env var (Netlify dashboard / CI) to your gateway URL and its host is allowlisted here.
+if (process.env.AMMO_BASE) {
+  try { ALLOWED_HOSTS.add(new URL(process.env.AMMO_BASE).hostname); } catch { /* ignore */ }
+}
 
 // Per-host default headers — some platforms gatekeep by Referer/User-Agent.
 const DEFAULT_HEADERS = {

@@ -1,0 +1,9 @@
+{
+  "_comment": "COPY this to seo.local.json (gitignored) and fill in YOUR site. Never commit the real values — the public repo must stay a generic template.",
+  "seoBase": "https://your-site.example.com",
+  "ammoBase": "https://your-ammo-gateway.example.com",
+  "seo": {
+    "siteName": "LX Music Web Shell",
+    "siteDesc": "A source-agnostic music search & playback web shell with pluggable resolver backends."
+  }
+}

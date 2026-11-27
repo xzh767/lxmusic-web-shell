@@ -7,7 +7,7 @@
 
   const A = window.LX_APP;
   const PLATFORM_ORDER = ['wy', 'tx', 'kg', 'kw', 'mg'];
-  const AMMO_BASE = 'https://music-ammo-api-gateway.xlz767.dpdns.org';
+  const AMMO_BASE = (window.LX_CONFIG && window.LX_CONFIG.ammoBase) || '';
   const { $, esc, showNotice, hideNotice, toast } = A;
 
   /* ── Online playlist (hot/recommend) state ─────────────────────────────── */

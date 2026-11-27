@@ -1,6 +1,6 @@
 # Ammo Gateway HTTP API（作者私端网关）
 
-> 本文件描述作者自维护的演示后端 `music-ammo-api-gateway.xlz767.dpdns.org` 的公开接口。
+> 本文件描述作者自维护的演示后端 `your-ammo-gateway.example.com` 的公开接口。
 > 该网关是**私端资产**：内部 resolver、provider 列表、上游地址与凭据不公开、不上 GitHub。
 > 任何人都可以按 [`AMMO_STANDARD.md`](AMMO_STANDARD.md) 自建同类网关，或直接用自己的 LX 音源脚本。
 
@@ -20,7 +20,7 @@
 ## 2. Manifest
 
 ```http
-GET https://music-ammo-api-gateway.xlz767.dpdns.org/manifest.json
+GET https://your-ammo-gateway.example.com/manifest.json
 ```
 
 ```json
@@ -29,7 +29,7 @@ GET https://music-ammo-api-gateway.xlz767.dpdns.org/manifest.json
   "id": "lx-unified-ammo-gateway",
   "name": "Unified Ammo Gateway",
   "versionName": "1.1.0",
-  "baseUrl": "https://music-ammo-api-gateway.xlz767.dpdns.org",
+  "baseUrl": "https://your-ammo-gateway.example.com",
   "platforms": {
     "kg": { "name": "酷狗音乐", "qualities": ["128k", "320k", "flac", "flac24bit"] },
     "tx": { "name": "腾讯音乐", "qualities": ["128k", "320k", "flac", "flac24bit"] },
@@ -48,7 +48,7 @@ GET https://music-ammo-api-gateway.xlz767.dpdns.org/manifest.json
 ## 3. Resolve
 
 ```http
-POST https://music-ammo-api-gateway.xlz767.dpdns.org/api/resolve.php
+POST https://your-ammo-gateway.example.com/api/resolve.php
 Content-Type: application/json
 
 { "source": "tx", "id": "0039MnYb0qxYhV", "quality": "128k", "musicInfo": null }
@@ -85,7 +85,7 @@ Content-Type: application/json
 ## 4. Search
 
 ```http
-GET https://music-ammo-api-gateway.xlz767.dpdns.org/api/search.php?q=晴天&source=tx&page=1&limit=30
+GET https://your-ammo-gateway.example.com/api/search.php?q=晴天&source=tx&page=1&limit=30
 ```
 
 ```json
@@ -116,7 +116,7 @@ GET https://music-ammo-api-gateway.xlz767.dpdns.org/api/search.php?q=晴天&sour
 ## 5. Lyric
 
 ```http
-GET https://music-ammo-api-gateway.xlz767.dpdns.org/api/lyric.php?source=wy&id=3360100205
+GET https://your-ammo-gateway.example.com/api/lyric.php?source=wy&id=3360100205
 ```
 
 ```json
@@ -141,7 +141,7 @@ GET https://music-ammo-api-gateway.xlz767.dpdns.org/api/lyric.php?source=wy&id=3
 ## 6. Playlist
 
 ```http
-GET https://music-ammo-api-gateway.xlz767.dpdns.org/api/playlist.php?source=wy&id=3778678
+GET https://your-ammo-gateway.example.com/api/playlist.php?source=wy&id=3778678
 ```
 
 ```json

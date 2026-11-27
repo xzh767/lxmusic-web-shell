@@ -7,7 +7,7 @@
 (() => {
   'use strict';
 
-  const AMMO_BASE = 'https://music-ammo-api-gateway.xlz767.dpdns.org';
+  const AMMO_BASE = (window.LX_CONFIG && window.LX_CONFIG.ammoBase) || '';
   const LX_APP = window.LX_APP;
   const $ = (id) => LX_APP ? LX_APP.$(id) : document.getElementById(id);
 
