@@ -162,7 +162,7 @@ See [`examples/lx-gateway-source.js`](examples/lx-gateway-source.js).
 The demo uses only:
 
 ```text
-https://your-ammo-gateway.example.com/api/resolve.php
+https://music-ammo-api-gateway.xlz767.dpdns.org/api/resolve.php
 ```
 
 It does not contain the private resolver fleet.

@@ -42,7 +42,10 @@ function readSeoLocal() {
 const local = readSeoLocal();
 const env = process.env;
 const seoBase = (env.SEO_BASE || local.seoBase || local.seo && local.seo.siteUrl || '').trim().replace(/\/+$/, '');
-const ammoBase = (env.AMMO_BASE || local.ammoBase || '').trim().replace(/\/+$/, '');
+// ammoBase defaults to the PUBLIC built-in demo gateway, so every deploy ships the demo
+// out of the box; a deployer overrides it via AMMO_BASE env or seo.local.json.
+const DEMO_AMMO = 'https://music-ammo-api-gateway.xlz767.dpdns.org';
+const ammoBase = (env.AMMO_BASE || local.ammoBase || DEMO_AMMO).trim().replace(/\/+$/, '');
 const siteName = env.SEO_NAME || (local.seo && local.seo.siteName) || 'LX Music Web Shell';
 const siteDesc = env.SEO_DESC || (local.seo && local.seo.siteDesc) ||
   'A source-agnostic music search & playback web shell with pluggable resolver backends.';

@@ -1,7 +1,7 @@
 {
-  "_comment": "COPY this to seo.local.json (gitignored) and fill in YOUR site. Never commit the real values — the public repo must stay a generic template.",
+  "_comment": "COPY this to seo.local.json (gitignored). ammoBase is the PUBLIC built-in demo (pre-filled, ships in the repo default); you only need to set seoBase to your own deploy URL for site-specific SEO. Never commit your real seo.local.json.",
   "seoBase": "https://your-site.example.com",
-  "ammoBase": "https://your-ammo-gateway.example.com",
+  "ammoBase": "https://music-ammo-api-gateway.xlz767.dpdns.org",
   "seo": {
     "siteName": "LX Music Web Shell",
     "siteDesc": "A source-agnostic music search & playback web shell with pluggable resolver backends."

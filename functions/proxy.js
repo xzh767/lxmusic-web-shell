@@ -20,10 +20,11 @@ const ALLOWED_HOSTS = new Set([
   'c.musicapp.migu.cn',       // mg: playlist info + lyric resourceinfo (MIGUM2/3)
   'd.musicapp.migu.cn',       // mg lyric CDN (best-effort; CN-only, may be unreachable from US)
   'jadeite.migu.cn',  // Migu v3 search API (signed)
+  'music-ammo-api-gateway.xlz767.dpdns.org', // built-in public demo gateway (开箱即用)
 ]);
 
-// The ammo gateway host is site-specific and must NOT be committed. Set the AMMO_BASE
-// env var (Netlify dashboard / CI) to your gateway URL and its host is allowlisted here.
+// A deployer can point the proxy at their OWN ammo gateway via the AMMO_BASE env var;
+// its host is allowlisted at runtime. The built-in demo host above is already permitted.
 if (process.env.AMMO_BASE) {
   try { ALLOWED_HOSTS.add(new URL(process.env.AMMO_BASE).hostname); } catch { /* ignore */ }
 }

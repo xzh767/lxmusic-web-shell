@@ -12,9 +12,11 @@ const ALLOWED_HOSTS = new Set([
   'wapi.kuwo.cn',                // 酷我推荐歌单 API
   'mobileinterfaces.kuwo.cn',
   'app.c.nf.migu.cn', 'cscs.migu.cn',
+  'music-ammo-api-gateway.xlz767.dpdns.org',  // built-in public demo gateway (开箱即用)
 ]);
 
-// Site-specific ammo gateway host: set AMMO_BASE env var; its host is allowlisted here.
+// A deployer can point the proxy at their OWN ammo gateway via the AMMO_BASE env var;
+// the demo host above is already permitted.
 if (process.env.AMMO_BASE) {
   try { ALLOWED_HOSTS.add(new URL(process.env.AMMO_BASE).hostname); } catch { /* ignore */ }
 }
