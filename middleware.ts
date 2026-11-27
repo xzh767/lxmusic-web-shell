@@ -9,6 +9,8 @@ const ALLOWED_HOSTS = new Set([
   'songsearch.kugou.com', 'mplayer.kugou.com', 'krcs.kugou.com',
   'www.kuwo.cn',
   'app.c.nf.migu.cn', 'cscs.migu.cn',
+  'media.store.kugou.com',   // kg cover (POST, via proxy)
+  'music-ammo-api-gateway.xlz767.dpdns.org', // built-in public demo gateway (开箱即用)
 ]);
 
 export function middleware(request: NextRequest) {

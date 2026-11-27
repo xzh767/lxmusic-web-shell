@@ -10,6 +10,8 @@ const ALLOWED_HOSTS = new Set([
   'www2.kugou.kugou.com',
   'www.kuwo.cn', 'search.kuwo.cn', 'wapi.kuwo.cn',
   'app.c.nf.migu.cn', 'cscs.migu.cn',
+  'media.store.kugou.com',   // kg cover (POST, via proxy)
+  'music-ammo-api-gateway.xlz767.dpdns.org', // built-in public demo gateway (开箱即用)
 ]);
 
 export const onRequest: PagesFunction = async ({ request }) => {

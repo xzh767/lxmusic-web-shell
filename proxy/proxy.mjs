@@ -26,6 +26,8 @@ const ALLOWED_HOSTS = new Set([
   'krcs.kugou.com',              // 酷狗歌词
   'cscs.migu.cn',                // 咪咕
   'app.c.nf.migu.cn',            // 咪咕新版
+  'media.store.kugou.com',       // kg cover (POST, via proxy)
+  'music-ammo-api-gateway.xlz767.dpdns.org', // built-in public demo gateway (开箱即用)
 ]);
 
 // Per-host default headers — some platforms gatekeep by Referer/User-Agent.
