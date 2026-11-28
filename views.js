@@ -222,11 +222,10 @@
    * @returns {{results, errors, via}}
    */
   async function searchPlatform(platform, keyword, page) {
-    // 酷狗搜索：浏览器直连必 CORS 失败；US 边缘代理对 kugou 按 UA/限流门控、常返空、不稳。
-    // 直接走 CN 弹药网关（稳定不抖）——让 KG 老老实实走 ammo。
-    if (platform === 'kg') {
-      return searchViaAmmo(platform, keyword, page);
-    }
+    // 所有平台（含 kg）统一 直连 → 代理 → ammo 三级回退。
+    // kg 在海外 IP 下各层都偏不稳（直连 CORS 失败、边缘代理按 UA/限流门控常返空、
+    // ammo 也常 502），但不强制 ammo：先给直连/代理命中机会（CN 或恰好可用时），
+    // ammo 仅作为最后一层兜底——与 wy/tx/kw/mg 行为一致。
 
     // ── Tier 1: browser direct ──────────────────────────────────────────────
     try {
