@@ -504,7 +504,7 @@
         );
         settled.forEach((item, index) => {
           if (item.status === 'fulfilled') {
-            console.log(`%c[LX search] ${PLATFORM_ORDER[index]}: ${item.value.results.length} 条 via ${item.value.via || '无'}`, 'color:#7fd6a0', item.value.errors?.length ? { errors: item.value.errors } : undefined);
+            console.log(`%c[LX search] ${PLATFORM_ORDER[index]}: ${item.value.results.length} 条 via ${item.value.via || '无'}`, 'color:#7fd6a0', ...(item.value.errors?.length ? [{ errors: item.value.errors }] : []));
             results.push(...item.value.results);
             errors.push(...(item.value.errors || []));
             if (!via && item.value.via) via = item.value.via;
@@ -515,7 +515,7 @@
         });
       } else {
         const result = await searchPlatform(platform, keyword, page);
-        console.log(`%c[LX search] ${platform}: ${result.results.length} 条 via ${result.via || '无'}`, 'color:#7fd6a0', result.errors?.length ? { errors: result.errors } : undefined);
+        console.log(`%c[LX search] ${platform}: ${result.results.length} 条 via ${result.via || '无'}`, 'color:#7fd6a0', ...(result.errors?.length ? [{ errors: result.errors }] : []));
         results = result.results;
         errors = result.errors;
         via = result.via;
