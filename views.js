@@ -1677,6 +1677,23 @@
       }
     }
 
+    /* 大屏歌词开关：大字号顶部滚动，记住到 settings */
+    if (window.LX_LYRICS && typeof window.LX_LYRICS.setBigtop === 'function') {
+      const s0 = A.readStore(A.KEYS.settings, {}) || {};
+      A.state.bigLyricMode = s0.bigLyricMode === true;
+      const blm = $('bigLyricMode');
+      if (blm) {
+        blm.checked = A.state.bigLyricMode;
+        blm.addEventListener('change', () => {
+          A.state.bigLyricMode = blm.checked;
+          A.saveSettings();
+          window.LX_LYRICS.setBigtop(blm.checked);
+          toast(blm.checked ? '大屏歌词已开启：顶部大字号滚动' : '大屏歌词已关闭', 'ok');
+        });
+      }
+      window.LX_LYRICS.setBigtop(A.state.bigLyricMode);
+    }
+
     console.groupCollapsed('[LX Web Shell] 初始化');
     console.log('弹药:', window.LX_AMMO.registry.sources.map((s) => ({ id: s.id, name: s.name, kind: s.kind })));
     console.log('队列:', A.state.queue.length, '收藏:', A.state.favorites.length);

@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="style.css?v=20261124d">
+  <link rel="stylesheet" href="style.css?v=20261129a">
 </head>
 <body>
   <div class="app">
@@ -312,6 +312,19 @@
           </label>
           <p class="hint">默认开启。换源尝试时播放条会显示「尝试切换到其他来源…」；全部候选失败才报错，并提示可手动到搜索页指定其他来源。</p>
         </div>
+        <div class="card">
+          <div class="section-head compact">
+            <div>
+              <h2>大屏歌词</h2>
+              <p>播放详情里歌词默认已放大加粗，便于 PC 端阅读与大屏播放。开启「大字号顶部滚动」后，歌词以大字号在屏幕最上边滚动——当前行超大加粗、前后行缩小变淡，效果接近主流音乐软件。</p>
+            </div>
+          </div>
+          <label class="switch-row">
+            <input type="checkbox" id="bigLyricMode">
+            <span class="switch-label">大字号顶部滚动歌词（大屏模式）</span>
+          </label>
+          <p class="hint">默认关闭。开启后播放详情顶部出现大字号滚动歌词，再次关闭恢复普通列表样式；设置会记住。</p>
+        </div>
       </section>
     </main>
 
@@ -409,23 +422,23 @@
 
   <div id="toastBox" class="toast-box"></div>
 
-  <script src="theme.js?v=20261124d" defer></script>
-  <script src="sources.js?v=20261124d" defer></script>
-  <script src="lyrics.js?v=20261124d" defer></script>
-  <script src="app.js?v=20261124d" defer></script>
-  <script src="crypto-utils.js?v=20261124d" defer></script>
-  <script src="leaderboard.js?v=20261124d" defer></script>
+  <script src="theme.js?v=20261129a" defer></script>
+  <script src="sources.js?v=20261129a" defer></script>
+  <script src="lyrics.js?v=20261129a" defer></script>
+  <script src="app.js?v=20261129a" defer></script>
+  <script src="crypto-utils.js?v=20261129a" defer></script>
+  <script src="leaderboard.js?v=20261129a" defer></script>
   <!-- lx-music (.lxmc) 导入/导出模块（gzip JSON），桌面端可互通；须先于 views.js 加载 -->
-  <script src="lxmc.js?v=20261124d" defer></script>
+  <script src="lxmc.js?v=20261129a" defer></script>
   <!-- Auto-detecting edge CORS proxy — placed before views.js so proxy discovery
        completes before any search/lyric request is made. If no local proxy exists,
        requests silently fall back to the Ammo gateway (zero-config).
        Deploy proxy/netlify/functions/proxy.js or proxy/_functions/proxy/*.ts alongside
        this project for automatic detection on Netlify / CF Pages. -->
-  <script src="proxy/auto-proxy.js?v=20261124d" defer></script>
-  <script src="otherSource.js?v=20261126a" defer></script>
-  <script src="views.js?v=20261126b" defer></script>
-  <script src="cover.js?v=20261124d" defer></script>
+  <script src="proxy/auto-proxy.js?v=20261129a" defer></script>
+  <script src="otherSource.js?v=20261129a" defer></script>
+  <script src="views.js?v=20261129a" defer></script>
+  <script src="cover.js?v=20261129a" defer></script>
   <script>
     // PWA service worker — only on https (required); conservative (never caches audio/API).
     if ("serviceWorker" in navigator && /^https:/.test(location.protocol)) {

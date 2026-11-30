@@ -123,6 +123,7 @@
     volume: state.volume,
     mode: state.playMode,
     lastQuality: state.lastQuality,
+    bigLyricMode: state.bigLyricMode,
   });
 
   /* ---------------- helpers ---------------- */

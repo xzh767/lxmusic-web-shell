@@ -18,6 +18,7 @@
   const getProxy = () => window.__LX_PROXY__ || null;
 
   const state = { lines: [], activeIndex: -1, url: '', currentSongKey: '' };
+  let bigtop = false; // 大屏模式：歌词以大字号在屏幕顶部滚动（setBigtop 切换）
   function esc(value) {
     return String(value ?? '')
       .replaceAll('&', '&amp;')
@@ -277,20 +278,29 @@
     state.activeIndex = index;
     const box = $('pdLyricsContent');
     if (!box) return;
-    box.querySelectorAll('.lyric-line.active').forEach((el) => el.classList.remove('active'));
+    // clear prev/active/next markers on all lines
+    box.querySelectorAll('.lyric-line.active,.lyric-line.prev,.lyric-line.next')
+      .forEach((el) => el.classList.remove('active', 'prev', 'next'));
     const el = box.querySelector(`.lyric-line[data-index="${index}"]`);
     if (el) {
       el.classList.add('active');
-      // Center the active line within the box's own scroll content.
-      // Use getBoundingClientRect (robust to offsetParent) instead of el.offsetTop:
-      // the box is position:static, so a lyric line's offsetParent is <body> and its
-      // offsetTop includes the box's own offset (~330px), which overshot the scroll
-      // and pushed the active line off the top of the visible area.
+      if (bigtop) {
+        const prev = box.querySelector(`.lyric-line[data-index="${index - 1}"]`);
+        const next = box.querySelector(`.lyric-line[data-index="${index + 1}"]`);
+        if (prev) prev.classList.add('prev');
+        if (next) next.classList.add('next');
+      }
+      // Position the active line within the box. Normally centered; in bigtop mode
+      // pin it near the TOP so the large lyric scrolls along the top of the screen
+      // like mainstream music apps. getBoundingClientRect is robust to the box
+      // being position:static (its offsetParent is <body>).
       const boxRect = box.getBoundingClientRect();
       const elRect = el.getBoundingClientRect();
       const elContentTop = (elRect.top - boxRect.top) + box.scrollTop;
       const lineHeight = el.offsetHeight || 36;
-      const desiredScroll = Math.max(0, elContentTop - box.clientHeight / 2 + lineHeight / 2);
+      const desiredScroll = bigtop
+        ? Math.max(0, elContentTop - 8)
+        : Math.max(0, elContentTop - box.clientHeight / 2 + lineHeight / 2);
       box.scrollTo({ top: desiredScroll, behavior: 'smooth' });
     }
   }
@@ -317,6 +327,21 @@
         }
       });
     });
+    // Position the current line immediately (also sets prev/next markers in bigtop).
+    const audio = $('audio');
+    if (lines.length && audio) highlight(audio.currentTime || 0);
+  }
+
+  /** Toggle 大屏模式：加/去 #playerDetail.bigtop，并按新模式重新定位当前歌词行。 */
+  function setBigtop(on) {
+    bigtop = !!on;
+    const pd = $('playerDetail');
+    if (pd) pd.classList.toggle('bigtop', bigtop);
+    const audio = $('audio');
+    if (audio && state.lines.length) {
+      state.activeIndex = -1; // force re-evaluation under the new layout
+      highlight(audio.currentTime || 0);
+    }
   }
 
   function open() {
@@ -379,7 +404,7 @@
     }
   }
 
-  window.LX_LYRICS = { load, open, close, isOpen, parseLrc };
+  window.LX_LYRICS = { load, open, close, isOpen, parseLrc, setBigtop };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init, { once: true });
