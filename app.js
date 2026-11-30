@@ -119,12 +119,19 @@
     renderFavBadge();
   };
   const savePlaylists = () => writeStore(KEYS.playlists, state.savedPlaylists);
-  const saveSettings = () => writeStore(KEYS.settings, {
-    volume: state.volume,
-    mode: state.playMode,
-    lastQuality: state.lastQuality,
-    bigLyricMode: state.bigLyricMode,
-  });
+  // Merge with stored settings so early saveSettings() calls (before bigLyricMode is
+  // read back into state) can't clobber fields they don't manage — only override a
+  // field when we actually have a value for it.
+  const saveSettings = () => {
+    const base = { ...(readStore(KEYS.settings, {}) || {}) };
+    if (typeof state.bigLyricMode === 'boolean') base.bigLyricMode = state.bigLyricMode;
+    writeStore(KEYS.settings, {
+      ...base,
+      volume: state.volume,
+      mode: state.playMode,
+      lastQuality: state.lastQuality,
+    });
+  };
 
   /* ---------------- helpers ---------------- */
 
