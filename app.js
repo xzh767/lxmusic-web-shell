@@ -179,10 +179,18 @@
     if (!raw) return null;
     const source = raw.source || raw.platform || '';
 
-    // Per-source id: upstreams put the id in non-standard fields (kw MUSICRID, kg Audioid, tx mid).
+    // id-shape helpers — hoisted here so the tx id switch below can use isMid.
+    const isMid = (v) => typeof v === 'string' && /^[0-9A-Za-z]{12,15}$/.test(v);
+    const isHexHash = (v) => typeof v === 'string' && /^[0-9A-F]{32}$/i.test(v);
+
+    // Per-source id: upstreams put the id in non-standard fields (kw MUSICRID, kg Audioid, tx songmid).
+    // tx: prefer the 00xxxxxx songmid (raw.mid → strMediaMid → id if it already looks like a mid).
+    // A bare numeric songid is unresolvable by the QQ gateway (lookup endpoints are dead), so it
+    // is only a LAST resort — with the xunhuisi empty-title guard, a numeric id 502s instead of
+    // silently serving a wrong song.
     let id;
     switch (source) {
-      case 'tx': id = raw.id ?? raw.mid ?? ''; break;
+      case 'tx': id = raw.mid || raw.strMediaMid || (isMid(raw.id) ? raw.id : null) || raw.id || ''; break;
       case 'kw': id = raw.MUSICRID ?? raw.musicid ?? raw.id ?? ''; break;
       case 'kg': id = raw.Audioid ?? raw.audio_id ?? raw.ID ?? raw.songid ?? raw.id ?? ''; break;
       case 'mg': id = raw.songId ?? raw.contentId ?? raw.id ?? ''; break;
@@ -244,8 +252,7 @@
     // platform-specific extras used by audio resolution / lyric lookup
     // The edge gateway returns already-unified items where the key identifier lives in `id`
     // (tx: the media mid, kg: the 32-hex FileHash) — recover strMediaMid / hash from it.
-    const isMid = (v) => typeof v === 'string' && /^[0-9A-Za-z]{12,15}$/.test(v);
-    const isHexHash = (v) => typeof v === 'string' && /^[0-9A-F]{32}$/i.test(v);
+    // (isMid / isHexHash are hoisted to the top of normalizeSong, above the id switch.)
     const strMediaMid = source === 'tx' ? (raw.strMediaMid || raw.mid || (isMid(raw.id) ? raw.id : '')) : (raw.strMediaMid || '');
     const hash = source === 'kg'
       ? (raw.HQFileHash || raw.SQFileHash || raw.FileHash || raw.hash || (isHexHash(raw.id) ? raw.id : ''))
