@@ -222,12 +222,11 @@
    * @returns {{results, errors, via}}
    */
   async function searchPlatform(platform, keyword, page) {
-    // 所有平台（含 kg）统一 直连 → 代理 → ammo 三级回退。
-    // kg 在海外 IP 下各层都偏不稳（直连 CORS 失败、边缘代理按 UA/限流门控常返空、
-    // ammo 也常 502），但不强制 ammo：先给直连/代理命中机会（CN 或恰好可用时），
-    // ammo 仅作为最后一层兜底——与 wy/tx/kw/mg 行为一致。
+    // 三级回退：直连 → 边缘代理（正确适配器：tx POST、kg 正确参数）→ ammo（最后兜底，?source=platform）。
+    // 不假冒其它平台：单平台选择只搜该平台；实在搜不到才 ammo 兜底（同平台 source），
+    // 不做跨平台伪造聚合。只有用户显式选“聚合”时才多平台（另行处理）。
 
-    // ── Tier 1: browser direct ──────────────────────────────────────────────
+    // ── Tier 1: browser direct（CN 网络时最快）─────────────────────────────
     try {
       console.log(`%c[LX search] 直连尝试 ${platform}`, 'color:#7fd6a0');
       const raw = await fetchDirectSearch(platform, keyword, page);
@@ -235,12 +234,11 @@
         console.log(`%c[LX search] ${platform} 直连成功 ${raw.length} 条`, 'color:#7aa2ff');
         return { results: raw, errors: [], via: 'direct' };
       }
-      throw new Error('empty results');
     } catch (err) {
       console.info(`%c[LX search] ${platform} 直连失败 (${err.message})`, 'color:#89ddff');
     }
 
-    // ── Tier 2: auto-detected CORS proxy ─────────────────────────────────────
+    // ── Tier 2: edge proxy（自给自足；tx GET、kg 正确参数；均可能偶发空/门控）──────
     let proxyBaseUrl = null;
     if (PROXY_AUTO_DETECT) {
       try { proxyBaseUrl = await PROXY_AUTO_DETECT.resolve(); } catch {}
@@ -253,13 +251,12 @@
           console.log(`%c[LX search] ${platform} 代理成功 ${result.results.length} 条`, 'color:#7aa2ff');
           return result;
         }
-        throw new Error('empty results');
       } catch (err) {
         console.warn(`%c[LX search] ${platform} 代理失败 (${err.message})`, 'color:#ff5d73');
       }
     }
 
-    // ── Tier 3: Ammo gateway (last resort) ──────────────────────────────────
+    // ── Tier 3: ammo 兜底（最后手段；source=platform，同平台非假冒）────────
     return searchViaAmmo(platform, keyword, page);
   }
 
@@ -302,8 +299,8 @@
             }).toString() },
       kg: { url: 'https://songsearch.kugou.com/song_search_v2',
             buildParams: (kw, p) => new URLSearchParams({
-              keyword: kw, page: String(p), pagesize: '30', token: '',
-              platform: 'web_kuqin', version: '10100100', antId: '', guid: '',
+              keyword: kw, page: String(p), pagesize: '30',
+              userid: '0', clientver: '0', tag: '1', filter: '1', iscorrection: '1', privilegefilter: '0',
             }).toString() },
       kw: { url: 'https://search.kuwo.cn/r.s',
             buildParams: (kw, p) => new URLSearchParams({
@@ -356,19 +353,42 @@
           cache: 'no-store',
         };
       }
-      // Other platforms: plain GET through proxy
+      // tx: GET with data in query. Tested from Netlify's US egress: the POST form returns
+      //      code 500001, the GET form is a clean code 0 — CN-side IP-reputation gating makes
+      //      both flaky (intermittently empty), so keep the GET adapter; the ammo fallback
+      //      (searchPlatform Tier 3) is the reliable path, as designed.
+      else if (platform === 'tx') {
+        const txData = JSON.stringify({
+          comm: { cv: 1602, ct: 20 },
+          'music.search.SearchCgiService': {
+            module: 'music.search.SearchCgiService',
+            method: 'DoSearchForQQMusicDesktop',
+            param: { grp: 1, num_per_page: 30, page_num: page, query: keyword, search_type: 0 },
+          },
+        });
+        targetUrl = `https://u.y.qq.com/cgi-bin/musicu.fcg?loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&data=${encodeURIComponent(txData)}`;
+      }
+      // kg: correct ammo params (the old web_kuqin token=/platform= form is geo-blanked to 0 from US).
+      else if (platform === 'kg') {
+        const kgQs = new URLSearchParams({
+          keyword, page: String(page), pagesize: '30',
+          userid: '0', clientver: '0', tag: '1', filter: '1', iscorrection: '1', privilegefilter: '0',
+        }).toString();
+        targetUrl = `https://songsearch.kugou.com/song_search_v2?${kgQs}`;
+      }
+      // kw: keep existing params (search.kuwo.cn/r.s).
+      else if (platform === 'kw') {
+        const kwQs = new URLSearchParams({
+          client: 'kt', all: keyword, pn: String(page - 1), rn: '30',
+          uid: '794762570', ver: 'kwplayer_ar_9.2.2.1', vipver: '1',
+          show_copyright_off: '1', newver: '1', ft: 'music', cluster: '0',
+          strategy: '2012', encoding: 'utf8', rformat: 'json', vermerge: '1',
+          mobi: '1', issubtitle: '1',
+        }).toString();
+        targetUrl = `https://search.kuwo.cn/r.s?${kwQs}`;
+      }
       else {
-        const mapping = {
-          tx: { u: 'https://u.y.qq.com/cgi-bin/musicu.fcg',
-                qs: (kw, p) => `loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&data=${encodeURIComponent(JSON.stringify({comm:{cv:1602,ct:20},'music.search.SearchCgiService':{module:'music.search.SearchCgiService',method:'DoSearchForQQMusicDesktop',param:{grp:1,num_per_page:30,page_num:p,query:kw,search_type:0}}}))}` },
-          kg: { u: 'https://songsearch.kugou.com/song_search_v2',
-                qs: (kw, p) => `keyword=${encodeURIComponent(kw)}&page=${p}&pagesize=30&token=&platform=web_kuqin&version=10100100&antId=&guid=` },
-          kw: { u: 'https://search.kuwo.cn/r.s',
-                qs: (kw, p) => `client=kt&all=${encodeURIComponent(kw)}&pn=${p-1}&rn=30&uid=794762570&ver=kwplayer_ar_9.2.2.1&vipver=1&show_copyright_off=1&newver=1&ft=music&cluster=0&strategy=2012&encoding=utf8&rformat=json&vermerge=1&mobi=1&issubtitle=1` },
-        };
-        const cfg = mapping[platform];
-        if (!cfg) throw new Error(`unknown platform ${platform} for proxy search`);
-        targetUrl = `${cfg.u}?${cfg.qs(keyword, page)}`;
+        throw new Error(`unknown platform ${platform} for proxy search`);
       }
     } else if (kind === 'lyric') {
       const [platform, id] = args;
