@@ -1322,10 +1322,17 @@
       return `${AMMO_BASE}/api/playlist.php?${params.toString()}`;
     }
 
-    function openPlaylistById(source, id) {
+    async function openPlaylistById(source, id) {
       $('playlistPlatform').value = source;
       $('playlistInput').value = id;
-      openPlaylist();
+      await openPlaylist();
+      // 点开结果渲染在下方「打开歌单」卡的 #playlistSummary/#playlistResults，
+      // 网格本身不变化——自动滚到结果处，让“点开”对用户可见（否则易误以为没反应）。
+      const sum = $('playlistSummary'), note = $('playlistNotice');
+      const target = (!sum || sum.classList.contains('hidden'))
+        ? ((!note || note.classList.contains('hidden')) ? $('playlistResults') : note)
+        : sum;
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     renderPlatformTabs();
