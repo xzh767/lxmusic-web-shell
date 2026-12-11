@@ -43,6 +43,7 @@ const SKIP_FILES = new Set([
   'netlify.toml', 'vercel.json', 'middleware.ts',
   'proxy.mjs', 'worker.mjs',
   'LICENSE', 'README.md',
+  '.gitignore',
 ]);
 
 // ── Resolve real values (env > seo.local.json > generic) ───────────────────
