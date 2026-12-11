@@ -766,19 +766,18 @@
     if (artist) artist.textContent = song.artist ? ` · ${song.artist}` : '';
     // Load lyrics via LX_LYRICS API (reuse its load logic internally)
     window.LX_LYRICS?.load(song.source, song.id, `${song.name} · ${song.artist}`, true, song._gd?.gdSource);
-    // Sync seek bar from global audio
-    const seek = $('pdSeek');
-    const audio = $('audio');
-    if (seek && audio) {
-      seek.value = audio.currentTime;
-      seek.max = String(audio.duration || 100);
-      // Use a stable handler — detach before reattach to avoid stacking
-      seek.removeEventListener('input', seek._pdHandler);
-      seek._pdHandler = () => {
-        if (!audio.duration) return;
-        audio.currentTime = (Number(seek.value) / Number(seek.max)) * audio.duration;
-      };
-      seek.addEventListener('input', seek._pdHandler);
+    // Sync the detail progress bar from the global playerbar. Both #pdSeek and
+    // #seekBar use a 0-100 (%) scale; updateProgress() keeps #pdSeek.value locked
+    // to #seekBar.value on every timeupdate. Mirror it here so opening the detail
+    // shows the current position at once.
+    // NOTE: do NOT rescale #pdSeek to seconds (value=currentTime, max=duration) —
+    // that desynced the top bar from the 0-100 convention updateProgress uses, so
+    // the top bar lagged well behind the bottom one while the time labels matched.
+    const pdSeek = $('pdSeek');
+    const seekBar = $('seekBar');
+    if (pdSeek) {
+      pdSeek.max = '100';
+      pdSeek.value = seekBar ? seekBar.value : '0';
     }
   }
 
