@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="style.css?v=20261129b">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="app">
@@ -422,23 +422,23 @@
 
   <div id="toastBox" class="toast-box"></div>
 
-  <script src="theme.js?v=20261129b" defer></script>
-  <script src="sources.js?v=20261129b" defer></script>
-  <script src="lyrics.js?v=20261129b" defer></script>
-  <script src="app.js?v=20261208a" defer></script>
-  <script src="crypto-utils.js?v=20261129b" defer></script>
-  <script src="leaderboard.js?v=20261129b" defer></script>
+  <script src="theme.js" defer></script>
+  <script src="sources.js" defer></script>
+  <script src="lyrics.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="crypto-utils.js" defer></script>
+  <script src="leaderboard.js" defer></script>
   <!-- lx-music (.lxmc) 导入/导出模块（gzip JSON），桌面端可互通；须先于 views.js 加载 -->
-  <script src="lxmc.js?v=20261129b" defer></script>
+  <script src="lxmc.js" defer></script>
   <!-- Auto-detecting edge CORS proxy — placed before views.js so proxy discovery
        completes before any search/lyric request is made. If no local proxy exists,
        requests silently fall back to the Ammo gateway (zero-config).
        Deploy proxy/netlify/functions/proxy.js or proxy/_functions/proxy/*.ts alongside
        this project for automatic detection on Netlify / CF Pages. -->
-  <script src="proxy/auto-proxy.js?v=20261129b" defer></script>
-  <script src="otherSource.js?v=20261129b" defer></script>
-  <script src="views.js?v=20261129b" defer></script>
-  <script src="cover.js?v=20261129b" defer></script>
+  <script src="proxy/auto-proxy.js" defer></script>
+  <script src="otherSource.js" defer></script>
+  <script src="views.js" defer></script>
+  <script src="cover.js" defer></script>
   <script>
     // PWA service worker — only on https (required); conservative (never caches audio/API).
     if ("serviceWorker" in navigator && /^https:/.test(location.protocol)) {
